@@ -204,7 +204,7 @@ page.on("console", (msg) => {
 
 Allowlist only clearly known noise (document each allowed string in the report), for example:
 
-- Third-party blocked in headless (Metrika / Callibri / Jivo network failures) when the app shell still works
+- Third-party blocked in headless (Metrika / Callibri network failures) when the app shell still works
 - Broken remote image 404 noise that does not break UI
 
 Do **not** allowlist app/Compose/Kotlin/JS exceptions, blank `#root`, or Hawk catcher init failures on pages-dev.

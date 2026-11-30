@@ -54,7 +54,6 @@ async function measurePage(page, url) {
         u.includes("composeApp.js") ||
         u.includes("fonts.googleapis") ||
         u.includes("mc.yandex") ||
-        u.includes("jivo") ||
         u.includes("callibri")
       );
     });

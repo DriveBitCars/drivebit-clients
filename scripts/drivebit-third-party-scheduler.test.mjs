@@ -235,17 +235,16 @@ test("Callibri still schedules when Metrika tag.js fails to load", () => {
     assert.ok(env.callibriScript(), "Callibri must load even if Metrika fails");
 });
 
-test("Jivo is not loaded", () => {
+test("boot only schedules Metrika and Callibri (no extra window.load widgets)", () => {
     const env = createMockEnv();
     bootThirdPartyScripts(env);
 
-    assert.equal(env.loadListeners.length, 0, "Must not register window.load for Jivo");
+    assert.equal(env.loadListeners.length, 0, "Must not register window.load listeners");
     env.fireLoad();
-    assert.equal(
-        env.document.scripts.find((s) => s.src?.includes("code.jivo.ru")),
-        undefined,
-        "Jivo must not be injected",
-    );
+    const thirdParty = env.document.scripts
+        .map((s) => s.src || "")
+        .filter((src) => src && !src.includes("metrika/tag.js") && !src.includes("callibri.js"));
+    assert.deepEqual(thirdParty, [], "No extra third-party scripts on window.load");
 });
 
 test("bootThirdPartyScripts is idempotent for Metrika and Callibri", () => {
