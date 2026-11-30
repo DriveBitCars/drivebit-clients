@@ -47,9 +47,6 @@ function createMockEnv(options = {}) {
             if (selector === 'script[src*="callibri.js"]') {
                 return scripts.find((s) => s.src?.includes("callibri.js")) ?? null;
             }
-            if (selector === 'script[src*="code.jivo.ru"]') {
-                return scripts.find((s) => s.src?.includes("code.jivo.ru")) ?? null;
-            }
             return null;
         },
         createElement(tag) {
@@ -148,9 +145,6 @@ function createMockEnv(options = {}) {
         callibriScript() {
             return scripts.find((s) => s.getAttribute?.("data-drivebit-callibri") === "1");
         },
-        jivoScript() {
-            return scripts.find((s) => s.src?.includes("code.jivo.ru"));
-        },
         captureYmInit() {
             const orig = window.ym;
             window.ym = function () {
@@ -241,15 +235,17 @@ test("Callibri still schedules when Metrika tag.js fails to load", () => {
     assert.ok(env.callibriScript(), "Callibri must load even if Metrika fails");
 });
 
-test("Jivo is scheduled on window.load, not before", () => {
+test("Jivo is not loaded", () => {
     const env = createMockEnv();
     bootThirdPartyScripts(env);
 
-    assert.equal(env.jivoScript(), undefined, "Jivo must not load before window.load");
-    assert.equal(env.loadListeners.length, 1, "Should register window.load listener for Jivo");
-
+    assert.equal(env.loadListeners.length, 0, "Must not register window.load for Jivo");
     env.fireLoad();
-    assert.ok(env.jivoScript(), "Jivo loads after window.load");
+    assert.equal(
+        env.document.scripts.find((s) => s.src?.includes("code.jivo.ru")),
+        undefined,
+        "Jivo must not be injected",
+    );
 });
 
 test("bootThirdPartyScripts is idempotent for Metrika and Callibri", () => {

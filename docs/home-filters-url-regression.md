@@ -120,7 +120,7 @@
 | Pages deploy (docs #310 skill) | https://github.com/DriveBitCars/drivebit-clients/actions/runs/30102783807 ✅ |
 | Base URL | `https://drivebitcars.github.io/drivebit-clients/` |
 
-Известные шумности headless: Jivo, analytics, редкий Leaflet `_leaflet_pos`, 404 картинок (в т.ч. на mobile карточках).
+Известные шумности headless: analytics, редкий Leaflet `_leaflet_pos`, 404 картинок (в т.ч. на mobile карточках).
 
 ## Не брать / оговорки
 
