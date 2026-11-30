@@ -2,7 +2,6 @@
     var METRIKA_TAG_URL = "https://mc.yandex.ru/metrika/tag.js?id=105947907";
     var METRIKA_COUNTER_ID = 105947907;
     var CALLIBRI_URL = "//cdn.callibri.ru/callibri.js";
-    var JIVO_URL = "//code.jivo.ru/widget/MWoBzLXYYF";
     var LOG_PREFIX = "[DriveBit/Callibri]";
     var CALLIBRI_FALLBACK_MS = 4000;
     var INTERACTION_EVENTS = ["pointerdown", "keydown", "scroll", "touchstart"];
@@ -232,34 +231,8 @@
         }, CALLIBRI_FALLBACK_MS);
     }
 
-    function loadJivo() {
-        var host = window.location.hostname;
-        if (host === "localhost" || host === "127.0.0.1") {
-            return;
-        }
-        if (document.querySelector('script[src*="code.jivo.ru"]')) {
-            return;
-        }
-        var script = document.createElement("script");
-        script.src = JIVO_URL;
-        script.async = true;
-        document.head.appendChild(script);
-    }
-
-    function afterLoad(fn) {
-        if (document.readyState === "complete") {
-            fn();
-            return;
-        }
-        window.addEventListener("load", fn, { once: true });
-    }
-
     log("boot: Metrika first (webvisor on), Callibri deferred to idle/interaction");
     loadMetrika(function () {
         scheduleDeferredCallibri();
-    });
-
-    afterLoad(function () {
-        loadJivo();
     });
 })(document, window);

@@ -1,7 +1,6 @@
 const METRIKA_TAG_URL = "https://mc.yandex.ru/metrika/tag.js?id=105947907";
 const METRIKA_COUNTER_ID = 105947907;
 const CALLIBRI_URL = "//cdn.callibri.ru/callibri.js";
-const JIVO_URL = "//code.jivo.ru/widget/MWoBzLXYYF";
 const LOG_PREFIX = "[DriveBit/Callibri]";
 const CALLIBRI_FALLBACK_MS = 4000;
 const INTERACTION_EVENTS = ["pointerdown", "keydown", "scroll", "touchstart"];
@@ -204,36 +203,9 @@ export function scheduleDeferredCallibri(env) {
     }, CALLIBRI_FALLBACK_MS);
 }
 
-export function loadJivo(env) {
-    const { document, window } = env;
-    const host = window.location.hostname;
-    if (host === "localhost" || host === "127.0.0.1") {
-        return;
-    }
-    if (document.querySelector('script[src*="code.jivo.ru"]')) {
-        return;
-    }
-    const script = document.createElement("script");
-    script.src = JIVO_URL;
-    script.async = true;
-    document.head.appendChild(script);
-}
-
-function afterLoad(env, fn) {
-    if (env.document.readyState === "complete") {
-        fn();
-        return;
-    }
-    env.window.addEventListener("load", fn, { once: true });
-}
-
 export function bootThirdPartyScripts(env) {
     log(env, "boot: Metrika first, Callibri deferred to idle/interaction");
     loadMetrika(env, function () {
         scheduleDeferredCallibri(env);
-    });
-
-    afterLoad(env, function () {
-        loadJivo(env);
     });
 }
