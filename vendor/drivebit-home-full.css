@@ -138,6 +138,15 @@ body.drivebit-home-1440 .drivebit-hero-search-btn {
     }
 }
 
+/* Mobile: hero search block same content width as car cards (16px side inset) */
+@media (max-width: 768px) {
+    body.drivebit-home-1440 .drivebit-hero-toolbar {
+        max-width: none;
+        width: 100%;
+        margin: 0;
+    }
+}
+
 body.drivebit-home-1440 #drivebit-unread-banner {
     display: none !important;
 }
@@ -254,11 +263,19 @@ body.drivebit-home-1440 #drivebit-hero-static .drivebit-filters-static {
     width: 100%;
 }
 
+body.drivebit-home-1440 #drivebit-hero-static .drivebit-filters-scroll {
+    display: flex;
+    /* Center when chips fit; if they overflow, fall back to start (scrollable from first chip) */
+    justify-content: safe center;
+}
+
 body.drivebit-home-1440 #drivebit-hero-static .drivebit-filters-track {
     display: flex;
     flex-wrap: nowrap;
     gap: 8px;
     width: max-content;
+    margin-left: 0;
+    margin-right: 0;
 }
 
 /* Separate pills — Figma selected = white + dark; idle = translucent navy + white */
@@ -303,6 +320,28 @@ body.drivebit-home-1440 #drivebit-hero-static .drivebit-filter-btn[aria-pressed=
 
 body.drivebit-home-1440 #drivebit-hero-static .drivebit-filter-btn:hover:not(.is-selected):not([aria-pressed="true"]) {
     background: rgba(13, 37, 81, 0.9) !important;
+}
+
+/* Figma mobile: category chips are text-only (must follow desktop icon rules above) */
+@media (max-width: 768px) {
+    body.drivebit-home-1440 #drivebit-hero-static .drivebit-filters-scroll {
+        /* Track usually overflows on phones — keep start alignment for horizontal scroll */
+        justify-content: flex-start;
+    }
+
+    body.drivebit-home-1440 #drivebit-hero-static .drivebit-filter-btn {
+        flex-direction: row !important;
+        min-width: auto !important;
+        min-height: auto !important;
+        padding: 8px 13px !important;
+        gap: 0 !important;
+        border-radius: 12px !important;
+    }
+
+    body.drivebit-home-1440 #drivebit-hero-static .drivebit-filter-btn .drivebit-filter-icon,
+    body.drivebit-home-1440 #drivebit-hero-static .drivebit-filter-btn img {
+        display: none !important;
+    }
 }
 
 /* Cars section background — full bleed (title is outside #root) */

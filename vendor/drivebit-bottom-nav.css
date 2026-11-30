@@ -55,9 +55,9 @@
         mask-position: center bottom;
     }
 
-    /* Guest: only search FAB in the bottom toolbar */
-    body.drivebit-guest .drivebit-bottom-nav-group {
-        display: none !important;
+    /* Guest: Вход (left) + Регистрация (right) on the white bar; FAB stays in the center */
+    body.drivebit-guest .drivebit-bottom-nav-item {
+        min-width: 72px;
     }
 
     body.drivebit-guest .drivebit-bottom-nav-fab {

@@ -851,12 +851,15 @@ body:not(:has(#drivebit-hero-static)) .drivebit-filters-static {
 
     .drivebit-hero-wrap {
         max-width: none;
-        padding: 0 20px 20px;
+        padding: 0 16px 20px;
         background: var(--db-blue-1, #001845);
     }
 
-    .drivebit-hero-static {
+    .drivebit-hero-static,
+    body.drivebit-home-1440 .drivebit-hero-static {
         margin: 0;
+        padding: 0;
+        max-width: none;
         border-radius: 0;
         overflow: visible;
         background: transparent;
@@ -871,6 +874,9 @@ body:not(:has(#drivebit-hero-static)) .drivebit-filters-static {
         padding: 12px 0 0;
         align-items: stretch;
         text-align: center;
+        width: 100%;
+        max-width: none;
+        box-sizing: border-box;
     }
 
     .drivebit-hero-headline {
@@ -905,16 +911,17 @@ body:not(:has(#drivebit-hero-static)) .drivebit-filters-static {
         content: ". ";
     }
 
-    .drivebit-hero-toolbar {
+    .drivebit-hero-toolbar,
+    body.drivebit-home-1440 .drivebit-hero-toolbar {
         flex-direction: column;
         gap: 10px;
         background: #fff;
         border-radius: 32px;
         padding: 12px 14px;
         box-sizing: border-box;
-        max-width: 300px;
-        margin: 0 auto;
+        margin: 0;
         width: 100%;
+        max-width: none;
         height: auto;
         max-height: none;
     }
@@ -1009,6 +1016,15 @@ body:not(:has(#drivebit-hero-static)) .drivebit-filters-static {
         color: rgba(232, 233, 235, 0.9);
         font-size: 14px;
         font-weight: 500;
+        flex-direction: row;
+        min-width: auto;
+        min-height: auto;
+        gap: 0;
+    }
+
+    .drivebit-filter-btn .drivebit-filter-icon,
+    .drivebit-filter-btn img {
+        display: none !important;
     }
 
     .drivebit-filter-btn:first-child,

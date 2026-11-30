@@ -722,14 +722,8 @@
     document.body.classList.toggle("drivebit-chat-thread", isChatThread);
   }
 
-  function buildBottomNav() {
-    if (qs("#drivebit-bottom-nav")) return qs("#drivebit-bottom-nav");
-    var tab = activeTab();
-    var el = document.createElement("nav");
-    el.id = "drivebit-bottom-nav";
-    el.className = "drivebit-bottom-nav";
-    el.setAttribute("aria-label", "Нижняя навигация");
-    el.innerHTML =
+  function bottomNavAuthedHtml(tab) {
+    return (
       '<div class="drivebit-bottom-nav-bar">' +
       '<div class="drivebit-bottom-nav-group">' +
       '<a class="drivebit-bottom-nav-item' + (tab === "messages" ? " is-active" : "") + '" href="/chats" data-tab="messages">' +
@@ -746,12 +740,32 @@
       "</div>" +
       '<button type="button" class="drivebit-bottom-nav-fab" data-db-search-fab aria-label="Поиск">' +
       '<img src="' + ICON + 'icon-search.svg" alt="">' +
-      "</button>";
-    document.body.appendChild(el);
-    document.body.classList.add("drivebit-bottom-nav-active");
+      "</button>"
+    );
+  }
 
+  function bottomNavGuestHtml() {
+    return (
+      '<div class="drivebit-bottom-nav-bar">' +
+      '<div class="drivebit-bottom-nav-group">' +
+      '<a class="drivebit-bottom-nav-item" href="/login-by-phone" data-tab="login">' +
+      '<img src="' + ICON + 'icon-profile-mobile.svg" alt=""><span>Вход</span></a>' +
+      "</div>" +
+      '<div class="drivebit-bottom-nav-group">' +
+      '<a class="drivebit-bottom-nav-item" href="/login-by-phone" data-tab="register">' +
+      '<img src="' + ICON + 'icon-calendar-mobile.svg" alt=""><span>Регистрация</span></a>' +
+      "</div>" +
+      "</div>" +
+      '<button type="button" class="drivebit-bottom-nav-fab" data-db-search-fab aria-label="Поиск">' +
+      '<img src="' + ICON + 'icon-search.svg" alt="">' +
+      "</button>"
+    );
+  }
+
+  function wireBottomNav(el) {
     var profileBtn = qs("[data-db-profile]", el);
-    if (profileBtn) {
+    if (profileBtn && profileBtn.getAttribute("data-db-wired") !== "1") {
+      profileBtn.setAttribute("data-db-wired", "1");
       profileBtn.addEventListener("click", function (e) {
         e.preventDefault();
         openProfileSheet();
@@ -759,11 +773,39 @@
     }
 
     var fab = qs("[data-db-search-fab]", el);
-    if (fab) {
+    if (fab && fab.getAttribute("data-db-wired") !== "1") {
+      fab.setAttribute("data-db-wired", "1");
       fab.addEventListener("click", function () {
         window.location.href = searchHref();
       });
     }
+  }
+
+  function syncBottomNav() {
+    var el = qs("#drivebit-bottom-nav");
+    if (!el) return el;
+    var mode = isLoggedIn() ? "authed" : "guest";
+    if (el.getAttribute("data-db-mode") === mode) return el;
+    el.setAttribute("data-db-mode", mode);
+    el.innerHTML = mode === "authed" ? bottomNavAuthedHtml(activeTab()) : bottomNavGuestHtml();
+    wireBottomNav(el);
+    return el;
+  }
+
+  function buildBottomNav() {
+    var existing = qs("#drivebit-bottom-nav");
+    if (existing) {
+      syncBottomNav();
+      return existing;
+    }
+    var el = document.createElement("nav");
+    el.id = "drivebit-bottom-nav";
+    el.className = "drivebit-bottom-nav";
+    el.setAttribute("aria-label", "Нижняя навигация");
+    el.setAttribute("data-db-mode", "");
+    document.body.appendChild(el);
+    document.body.classList.add("drivebit-bottom-nav-active");
+    syncBottomNav();
     return el;
   }
 
@@ -802,6 +844,7 @@
     var loggedIn = isLoggedIn();
     document.body.classList.toggle("drivebit-guest", !loggedIn);
     document.body.classList.toggle("drivebit-authed", loggedIn);
+    syncBottomNav();
 
     // Site menu: hide "Войти" when authenticated
     qsa(".drivebit-site-menu-login").forEach(function (el) {
