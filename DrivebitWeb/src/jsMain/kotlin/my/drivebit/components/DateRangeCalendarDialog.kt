@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -48,14 +49,18 @@ fun DateRangeCalendarDialog(
 
     var displayMonth by remember { mutableStateOf(today) }
     var periodUnavailableHint by remember { mutableStateOf<String?>(null) }
+    var backdropDismissEnabled by remember { mutableStateOf(false) }
 
     LaunchedEffect(open) {
         if (open) {
             periodUnavailableHint = null
+            backdropDismissEnabled = false
             displayMonth =
                 parseIsoLocalDate(endState.date)
                     ?: parseIsoLocalDate(startState.date)
                     ?: minParsed
+            delay(300)
+            backdropDismissEnabled = true
         }
     }
 
@@ -139,7 +144,9 @@ fun DateRangeCalendarDialog(
             justifyContent(JustifyContent.Center)
             padding(16.px)
         }
-        onClick { closeAll() }
+        onClick {
+            if (backdropDismissEnabled) closeAll()
+        }
     }) {
         Div({
             style {

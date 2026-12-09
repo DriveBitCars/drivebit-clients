@@ -94,8 +94,8 @@ body.drivebit-home-1440 .drivebit-hero-date-value {
 }
 
 body.drivebit-home-1440 .drivebit-hero-date-value.is-empty {
-    font-weight: 600;
-    color: var(--db-gray-main, #152032);
+    font-weight: 500;
+    color: var(--db-gray-4, #737984);
     text-transform: none;
 }
 

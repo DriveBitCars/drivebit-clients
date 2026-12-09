@@ -71,7 +71,7 @@ fun CarSpecsRow(car: CarDetailResponse) {
         if (overMileage != null && overMileage > 0) {
             CarSpecChip(
                 iconPath = PATH_DISTANCE_SVG,
-                text = "перепробег ${NumberFormatter.formatDouble(overMileage)} ₽/км",
+                text = "перепробег ${NumberFormatter.formatInt(overMileage.toInt())} ₽/км",
             )
         }
     }

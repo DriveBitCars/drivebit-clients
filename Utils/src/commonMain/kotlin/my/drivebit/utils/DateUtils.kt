@@ -9,6 +9,17 @@ fun addDays(
     days: Int,
 ): LocalDate = LocalDate.fromEpochDays(date.toEpochDays() + days)
 
+fun formatHeroDateDisplay(isoDate: String): String {
+    if (isoDate.isEmpty()) return ""
+    val parts = isoDate.take(10).split("-")
+    if (parts.size != 3) return isoDate
+    return "${parts[2]}.${parts[1]}.${parts[0]}"
+}
+
+fun heroEmptyStartPlaceholder(today: LocalDate): String = formatHeroDateDisplay(addDays(today, 1).toString())
+
+fun heroEmptyEndPlaceholder(today: LocalDate): String = formatHeroDateDisplay(addDays(today, 8).toString())
+
 fun addMonths(
     date: LocalDate,
     months: Int,

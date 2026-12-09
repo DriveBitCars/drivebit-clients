@@ -46,6 +46,27 @@
         return parts[2] + "." + parts[1] + "." + parts[0];
     }
 
+    function addDaysLocal(days) {
+        var d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() + days);
+        return d;
+    }
+
+    function formatLocalDisplay(date) {
+        var dd = String(date.getDate()).padStart(2, "0");
+        var mm = String(date.getMonth() + 1).padStart(2, "0");
+        return dd + "." + mm + "." + date.getFullYear();
+    }
+
+    function emptyStartPlaceholder() {
+        return formatLocalDisplay(addDaysLocal(1));
+    }
+
+    function emptyEndPlaceholder() {
+        return formatLocalDisplay(addDaysLocal(8));
+    }
+
     function readDatesFromQuery() {
         var params = new URLSearchParams(window.location.search);
         return {
@@ -54,21 +75,21 @@
         };
     }
 
-    function updateDateDisplay(displayEl, isoDate) {
+    function updateDateDisplay(displayEl, isoDate, emptyPlaceholder) {
         if (!displayEl) return;
         if (isoDate) {
             displayEl.textContent = formatDateDisplay(isoDate);
             displayEl.classList.remove("is-empty");
         } else {
-            displayEl.textContent = "дд-мм-гггг";
+            displayEl.textContent = emptyPlaceholder;
             displayEl.classList.add("is-empty");
         }
     }
 
     function applyQueryToDisplays(startDisplay, endDisplay) {
         var dates = readDatesFromQuery();
-        updateDateDisplay(startDisplay, dates.startDate);
-        updateDateDisplay(endDisplay, dates.endDate);
+        updateDateDisplay(startDisplay, dates.startDate, emptyStartPlaceholder());
+        updateDateDisplay(endDisplay, dates.endDate, emptyEndPlaceholder());
     }
 
     function initHeroSearch() {
