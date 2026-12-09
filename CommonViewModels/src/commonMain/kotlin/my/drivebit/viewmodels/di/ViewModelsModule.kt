@@ -385,6 +385,7 @@ val commonViewModelsModule: Module =
             MyBookingsAsRenterViewModelImpl(
                 booking = get(),
                 payment = get(),
+                carAvailability = get(),
             )
         }
 

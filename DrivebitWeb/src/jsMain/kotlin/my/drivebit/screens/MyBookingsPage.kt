@@ -13,12 +13,12 @@ import my.drivebit.analytics.reachYandexGoalContractSignOk
 import my.drivebit.analytics.reachYandexGoalPayClick
 import my.drivebit.components.CenteredFormContainer
 import my.drivebit.components.Column
+import my.drivebit.components.ExtensionEndDateTimeField
 import my.drivebit.components.FormSection
 import my.drivebit.components.Loader
 import my.drivebit.components.PageHeader
 import my.drivebit.components.Row
 import my.drivebit.components.TextError
-import my.drivebit.components.TextInputField
 import my.drivebit.components.TextSmallBodyGray
 import my.drivebit.components.TextSmartHeader
 import my.drivebit.components.VerificationBadgeRow
@@ -64,6 +64,9 @@ fun MyBookingsPage() {
     val actionInProgress by viewModel.actionInProgress.collectAsState()
     val extensionDraftBookingId by viewModel.extensionDraftBookingId.collectAsState()
     val extensionNewEndAt by viewModel.extensionNewEndAt.collectAsState()
+    val extensionDisabledDates by viewModel.extensionDisabledDates.collectAsState()
+    val extensionOccupancyIntervals by viewModel.extensionOccupancyIntervals.collectAsState()
+    val extensionOccupancyLoading by viewModel.extensionOccupancyLoading.collectAsState()
 
     LaunchedEffect(Unit) {
         viewModel.loadBookings()
@@ -125,6 +128,9 @@ fun MyBookingsPage() {
                                     isActionInProgress = booking.id in actionInProgress,
                                     isExtensionDraft = extensionDraftBookingId == booking.id,
                                     extensionNewEndAt = extensionNewEndAt,
+                                    extensionDisabledDates = extensionDisabledDates,
+                                    extensionOccupancyIntervals = extensionOccupancyIntervals,
+                                    extensionOccupancyLoading = extensionOccupancyLoading,
                                     onExtensionNewEndAtChange = viewModel::updateExtensionNewEndAt,
                                     onStartExtension = { viewModel.startExtensionDraft(booking.id) },
                                     onCancelExtension = viewModel::cancelExtensionDraft,
@@ -203,6 +209,9 @@ private fun BookingItemCard(
     isActionInProgress: Boolean = false,
     isExtensionDraft: Boolean = false,
     extensionNewEndAt: String = "",
+    extensionDisabledDates: Set<String> = emptySet(),
+    extensionOccupancyIntervals: List<Pair<String, String>> = emptyList(),
+    extensionOccupancyLoading: Boolean = false,
     onExtensionNewEndAtChange: (String) -> Unit = {},
     onStartExtension: () -> Unit = {},
     onCancelExtension: () -> Unit = {},
@@ -357,12 +366,20 @@ private fun BookingItemCard(
 
         if (isExtensionDraft) {
             Column(gap = 8.px, modifier = { width(100.percent) }) {
-                TextInputField(
-                    label = "Новая дата окончания (ISO, напр. 2026-06-10T18:00:00Z)",
-                    value = extensionNewEndAt,
-                    onValueChange = onExtensionNewEndAtChange,
+                if (extensionOccupancyLoading) {
+                    TextSmallBodyGray("Загрузка доступных дат…")
+                }
+                ExtensionEndDateTimeField(
+                    currentEndAtIso = booking.endAt,
+                    disabledDates = extensionDisabledDates,
+                    occupancyIntervals = extensionOccupancyIntervals,
+                    onIsoChanged = { iso -> onExtensionNewEndAtChange(iso.orEmpty()) },
                 )
                 Row(gap = 8.px) {
+                    val canSubmit =
+                        !isActionInProgress &&
+                            !extensionOccupancyLoading &&
+                            extensionNewEndAt.isNotBlank()
                     Button({
                         style {
                             padding(8.px, 16.px)
@@ -372,9 +389,10 @@ private fun BookingItemCard(
                             borderRadius(8.px)
                             fontSize(14.px)
                             fontWeight("600")
-                            cursor(if (isActionInProgress) "default" else "pointer")
+                            cursor(if (canSubmit) "pointer" else "default")
+                            if (!canSubmit) property("opacity", "0.6")
                         }
-                        if (!isActionInProgress) onClick { onSubmitExtension() }
+                        if (canSubmit) onClick { onSubmitExtension() }
                     }) {
                         Text(if (isActionInProgress) "Отправка..." else "Отправить запрос")
                     }

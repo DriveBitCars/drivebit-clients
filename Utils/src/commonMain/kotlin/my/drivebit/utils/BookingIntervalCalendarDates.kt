@@ -169,6 +169,48 @@ fun availableEndHourOptions(
     }
 }
 
+fun bookingHourTimeOptionValues(): List<String> =
+    (0..24).map { h ->
+        if (h == 24) {
+            "24:00"
+        } else {
+            "${h.toString().padStart(2, '0')}:00"
+        }
+    }
+
+/** Если текущее время есть в опциях или его час (:00) доступен — берём его, иначе первый доступный. */
+fun matchOrFirstHourOption(
+    current: String?,
+    options: List<String>,
+): String? {
+    if (options.isEmpty()) return null
+    if (current != null && current in options) return current
+    if (current != null) {
+        val hour = current.substringBefore(':').toIntOrNull()
+        if (hour != null) {
+            val rounded = "${hour.toString().padStart(2, '0')}:00"
+            if (rounded in options) return rounded
+        }
+    }
+    return options.first()
+}
+
+fun localDateAndTimeToIsoInstant(
+    dateIso: String,
+    time: String,
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): String {
+    val ms = localDateAndHourToEpochMs(LocalDate.parse(dateIso.take(10)), time, timeZone)
+    return Instant.fromEpochMilliseconds(ms).toString()
+}
+
+fun formatIsoDateForDisplay(dateString: String): String {
+    if (dateString.length < 10) return dateString
+    val parts = dateString.split("-")
+    if (parts.size != 3) return dateString
+    return "${parts[2]}.${parts[1]}.${parts[0]}"
+}
+
 fun hourOptionToHour(value: String): Int =
     when (value.trim()) {
         "24:00" -> 24

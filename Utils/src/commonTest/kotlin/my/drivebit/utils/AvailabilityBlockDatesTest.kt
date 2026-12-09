@@ -221,6 +221,19 @@ class AvailabilityBlockDatesTest {
     }
 
     @Test
+    fun `matchOrFirstHourOption keeps current when available otherwise first`() {
+        assertEquals("14:00", matchOrFirstHourOption("14:00", listOf("12:00", "14:00", "16:00")))
+        assertEquals("12:00", matchOrFirstHourOption("13:30", listOf("12:00", "14:00")))
+        assertEquals("12:00", matchOrFirstHourOption(null, listOf("12:00", "14:00")))
+        assertEquals(null, matchOrFirstHourOption("12:00", emptyList()))
+    }
+
+    @Test
+    fun `formatIsoDateForDisplay uses day-month-year`() {
+        assertEquals("10.06.2026", formatIsoDateForDisplay("2026-06-10"))
+    }
+
+    @Test
     fun `availability block local dates should keep start before end`() {
         val intervals =
             listOf(
