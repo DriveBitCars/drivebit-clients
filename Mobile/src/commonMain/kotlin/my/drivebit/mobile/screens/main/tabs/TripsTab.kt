@@ -15,7 +15,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +33,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.Tab
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import kotlinx.coroutines.delay
+import my.drivebit.mobile.components.ExtensionEndDateTimeField
 import my.drivebit.mobile.screens.main.InspectionActScreen
 import my.drivebit.mobile.screens.main.LeaveReviewScreen
 import my.drivebit.network.services.BookingDTO
@@ -82,6 +82,9 @@ object TripsTab : Tab {
         val actionInProgress by viewModel.actionInProgress.collectAsState()
         val extensionDraftBookingId by viewModel.extensionDraftBookingId.collectAsState()
         val extensionNewEndAt by viewModel.extensionNewEndAt.collectAsState()
+        val extensionDisabledDates by viewModel.extensionDisabledDates.collectAsState()
+        val extensionOccupancyIntervals by viewModel.extensionOccupancyIntervals.collectAsState()
+        val extensionOccupancyLoading by viewModel.extensionOccupancyLoading.collectAsState()
         val uriHandler = LocalUriHandler.current
         var payInfo by remember { mutableStateOf<String?>(null) }
 
@@ -174,6 +177,9 @@ object TripsTab : Tab {
                                 isActionInProgress = booking.id in actionInProgress,
                                 isExtensionDraft = extensionDraftBookingId == booking.id,
                                 extensionNewEndAt = extensionNewEndAt,
+                                extensionDisabledDates = extensionDisabledDates,
+                                extensionOccupancyIntervals = extensionOccupancyIntervals,
+                                extensionOccupancyLoading = extensionOccupancyLoading,
                                 onExtensionNewEndAtChange = viewModel::updateExtensionNewEndAt,
                                 onStartExtension = { viewModel.startExtensionDraft(booking.id) },
                                 onCancelExtension = viewModel::cancelExtensionDraft,
@@ -230,6 +236,9 @@ internal fun BookingItemCard(
     isActionInProgress: Boolean = false,
     isExtensionDraft: Boolean = false,
     extensionNewEndAt: String = "",
+    extensionDisabledDates: Set<String> = emptySet(),
+    extensionOccupancyIntervals: List<Pair<String, String>> = emptyList(),
+    extensionOccupancyLoading: Boolean = false,
     onExtensionNewEndAtChange: (String) -> Unit = {},
     onStartExtension: () -> Unit = {},
     onCancelExtension: () -> Unit = {},
@@ -314,18 +323,27 @@ internal fun BookingItemCard(
             }
             if (isExtensionDraft) {
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = extensionNewEndAt,
-                    onValueChange = onExtensionNewEndAtChange,
-                    label = { Text("Новая дата окончания (ISO)") },
-                    placeholder = { Text("2026-06-10T18:00:00Z") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
+                if (extensionOccupancyLoading) {
+                    Text(
+                        text = "Загрузка доступных дат…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+                ExtensionEndDateTimeField(
+                    currentEndAtIso = booking.endAt,
+                    disabledDates = extensionDisabledDates,
+                    occupancyIntervals = extensionOccupancyIntervals,
+                    onIsoChanged = { iso -> onExtensionNewEndAtChange(iso.orEmpty()) },
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
                     onClick = onSubmitExtension,
-                    enabled = !isActionInProgress,
+                    enabled =
+                        !isActionInProgress &&
+                            !extensionOccupancyLoading &&
+                            extensionNewEndAt.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(if (isActionInProgress) "Отправка..." else "Отправить запрос")
