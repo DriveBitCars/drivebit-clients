@@ -192,6 +192,8 @@ data class CarDetailResponse(
     val dailyRate21Days: Double? = null,
     val seatsCount: Int? = null,
     val availableMileagePerDayKm: Int? = null,
+    @JsonNames("overMileageCostPerKm", "OverMileageCostPerKm", "over_mileage_cost_per_km")
+    val overMileageCostPerKm: Double? = null,
     @SerialName("stsSeriesNumber") val stsSeriesNumber: String? = null,
     @JsonNames("isStsVerified", "is_sts_verified") val isStsVerified: Boolean = false,
     val insurance: String? = null,
@@ -436,6 +438,8 @@ data class CarCreateRequest(
     @JsonNames("seasonalPriceAdjustmentPercent", "seasonal_price_adjustment_percent")
     val seasonalPriceAdjustmentPercent: Int? = null,
     val availableMileagePerDayKm: Int? = null,
+    @JsonNames("overMileageCostPerKm", "OverMileageCostPerKm", "over_mileage_cost_per_km")
+    val overMileageCostPerKm: Double? = null,
     val insurance: String? = null,
     @SerialName("parkingAssistances") val ParkingAssistances: List<Int> = emptyList(),
     @SerialName("multimediaSystemOptions") val MultimediaSystemOptions: List<Int> = emptyList(),
@@ -461,6 +465,8 @@ data class UpdateCarRequest(
     @JsonNames("seasonalPriceAdjustments", "seasonal_price_adjustments")
     val seasonalPriceAdjustments: List<SeasonalPriceAdjustmentDto>? = null,
     val availableMileagePerDayKm: Int? = null,
+    @JsonNames("overMileageCostPerKm", "OverMileageCostPerKm", "over_mileage_cost_per_km")
+    val overMileageCostPerKm: Double? = null,
     val description: String? = null,
     val mileage: Int? = null,
     val horsePower: Float? = null,
@@ -502,6 +508,7 @@ fun CarCreateRequest.toUpdateCarRequest(resolvedCarId: String): UpdateCarRequest
         prepaymentPercent = prepaymentPercent?.toDouble(),
         seasonalPriceAdjustmentPercent = seasonalPriceAdjustmentPercent?.toDouble(),
         availableMileagePerDayKm = availableMileagePerDayKm,
+        overMileageCostPerKm = overMileageCostPerKm,
         description = description,
         engineVolume = engineVolume,
         insurance = insurance?.takeIf { it in CarInsuranceType.knownApiValues },

@@ -67,6 +67,8 @@ class BookingPaymentLinkViewModelImpl(
                                 payment.registerBookingPrepayment(bookingId, returnUrl, failUrl)
                             BookingCheckoutKind.FullOrBalance ->
                                 payment.registerBookingPayment(bookingId, returnUrl, failUrl)
+                            BookingCheckoutKind.Extension ->
+                                payment.registerBookingExtensionPayment(bookingId, returnUrl, failUrl)
                         }
                 ) {
                     is PayBookingResult.Redirect ->

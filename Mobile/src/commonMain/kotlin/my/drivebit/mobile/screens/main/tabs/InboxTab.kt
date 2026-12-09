@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -31,9 +33,11 @@ import cafe.adriel.voyager.navigator.tab.TabOptions
 import kotlinx.coroutines.delay
 import my.drivebit.mobile.screens.main.InspectionActScreen
 import my.drivebit.network.services.BookingDTO
+import my.drivebit.network.services.BookingStatusGroup
 import my.drivebit.network.services.InspectionActType
 import my.drivebit.network.services.canShowSignContractAsOwner
 import my.drivebit.network.services.inspectionActTitle
+import my.drivebit.network.services.pendingExtensionAmountRub
 import my.drivebit.network.services.visibleInspectionActTypes
 import my.drivebit.ui.components.VerificationBadgeRow
 import my.drivebit.ui.icons.Icons
@@ -59,6 +63,8 @@ object InboxTab : Tab {
         val navigator = LocalNavigator.currentOrThrow
         val viewModel: MyBookingsAsOwnerViewModel = koinInject()
         val bookings by viewModel.bookings.collectAsState()
+        val filteredBookings by viewModel.filteredBookings.collectAsState()
+        val statusGroupFilter by viewModel.statusGroupFilter.collectAsState()
         val isLoading by viewModel.isLoading.collectAsState()
         val error by viewModel.error.collectAsState()
         val actionInProgress by viewModel.actionInProgress.collectAsState()
@@ -78,10 +84,33 @@ object InboxTab : Tab {
                     .padding(16.dp),
         ) {
             Text(
-                text = "Мои сделки",
+                text = "Мои сделки (${filteredBookings.size})",
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+            if (bookings.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        FilterChip(
+                            selected = statusGroupFilter == null,
+                            onClick = { viewModel.setStatusGroupFilter(null) },
+                            label = { Text("Все") },
+                        )
+                    }
+                    items(BookingStatusGroup.entries) { group ->
+                        FilterChip(
+                            selected = statusGroupFilter == group,
+                            onClick = {
+                                viewModel.setStatusGroupFilter(
+                                    if (statusGroupFilter == group) null else group,
+                                )
+                            },
+                            label = { Text(group.label) },
+                        )
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(16.dp))
             when {
                 isLoading && bookings.isEmpty() -> {
@@ -107,6 +136,13 @@ object InboxTab : Tab {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                filteredBookings.isEmpty() -> {
+                    Text(
+                        text = "Нет сделок в выбранной группе",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 else -> {
                     if (error != null) {
                         Text(
@@ -119,12 +155,14 @@ object InboxTab : Tab {
                     LazyColumn(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(bookings, key = { it.id }) { booking ->
+                        items(filteredBookings, key = { it.id }) { booking ->
                             DealItemCard(
                                 booking = booking,
                                 isActionInProgress = booking.id in actionInProgress,
                                 onConfirm = { viewModel.confirmBooking(booking.id) },
                                 onDecline = { viewModel.declineBooking(booking.id) },
+                                onAcceptExtension = { viewModel.acceptExtension(booking.id) },
+                                onRejectExtension = { viewModel.rejectExtension(booking.id) },
                                 onSignContract = { viewModel.signContractAsOwner(booking.id) },
                                 onOpenInspectionAct = { type ->
                                     navigator.push(InspectionActScreen(booking.id, type))
@@ -144,6 +182,8 @@ internal fun DealItemCard(
     isActionInProgress: Boolean,
     onConfirm: () -> Unit,
     onDecline: () -> Unit,
+    onAcceptExtension: () -> Unit = {},
+    onRejectExtension: () -> Unit = {},
     onSignContract: () -> Unit = {},
     onOpenInspectionAct: (InspectionActType) -> Unit = {},
 ) {
@@ -160,6 +200,11 @@ internal fun DealItemCard(
     val canSignContract = booking.canShowSignContractAsOwner()
     val visibleInspectionActs = booking.visibleInspectionActTypes()
     val canShowInspectionActs = visibleInspectionActs.isNotEmpty()
+    val pendingExtension =
+        booking.pendingExtensionEndAt?.takeIf { it.isNotBlank() }?.let { endAt ->
+            val amount = booking.pendingExtensionAmountRub()
+            "Продление до ${endAt.take(16)}" + if (amount > 0) " · $amount ₽" else ""
+        }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -199,6 +244,14 @@ internal fun DealItemCard(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (pendingExtension != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = pendingExtension,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
             if (canSignContract) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(
@@ -207,6 +260,27 @@ internal fun DealItemCard(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(if (isActionInProgress) "Подписание..." else "Подписать договор")
+                }
+            }
+            if ((booking.canAcceptExtension || booking.canRejectExtension) && !isActionInProgress) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (booking.canAcceptExtension) {
+                        Button(
+                            onClick = onAcceptExtension,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Принять продление")
+                        }
+                    }
+                    if (booking.canRejectExtension) {
+                        OutlinedButton(
+                            onClick = onRejectExtension,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Отклонить продление")
+                        }
+                    }
                 }
             }
             if (canConfirmOrDecline) {

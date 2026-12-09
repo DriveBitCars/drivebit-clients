@@ -1,6 +1,7 @@
 package my.drivebit.viewmodels.di
 
 import my.drivebit.network.services.InspectionActType
+import my.drivebit.network.services.OwnerBankCardApi
 import my.drivebit.network.services.TelegramNotifications
 import my.drivebit.repositories.HomeSearchRequest
 import my.drivebit.utils.EmailInputValidator
@@ -75,6 +76,8 @@ import my.drivebit.viewmodels.MyCitySelectionViewModel
 import my.drivebit.viewmodels.MyCitySelectionViewModelImpl
 import my.drivebit.viewmodels.MyCityViewModel
 import my.drivebit.viewmodels.MyCityViewModelImpl
+import my.drivebit.viewmodels.OwnerBankCardViewModel
+import my.drivebit.viewmodels.OwnerBankCardViewModelImpl
 import my.drivebit.viewmodels.PassportUploadViewModel
 import my.drivebit.viewmodels.PassportUploadViewModelImpl
 import my.drivebit.viewmodels.PasswordLoginViewModel
@@ -278,6 +281,13 @@ val commonViewModelsModule: Module =
         factory<TelegramLinkViewModel> {
             TelegramLinkViewModelImpl(
                 api = get<TelegramNotifications>(),
+            )
+        }
+
+        factory<OwnerBankCardViewModel> {
+            OwnerBankCardViewModelImpl(
+                api = get<OwnerBankCardApi>(),
+                carApi = get(),
             )
         }
 

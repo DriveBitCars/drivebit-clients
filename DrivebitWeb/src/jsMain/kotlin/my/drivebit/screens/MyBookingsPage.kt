@@ -18,6 +18,7 @@ import my.drivebit.components.Loader
 import my.drivebit.components.PageHeader
 import my.drivebit.components.Row
 import my.drivebit.components.TextError
+import my.drivebit.components.TextInputField
 import my.drivebit.components.TextSmallBodyGray
 import my.drivebit.components.TextSmartHeader
 import my.drivebit.components.VerificationBadgeRow
@@ -28,6 +29,7 @@ import my.drivebit.network.services.InspectionActType
 import my.drivebit.network.services.canShowSignContractAsRenter
 import my.drivebit.network.services.inspectionActPagePath
 import my.drivebit.network.services.inspectionActTitle
+import my.drivebit.network.services.pendingExtensionAmountRub
 import my.drivebit.network.services.prepaymentButtonLabel
 import my.drivebit.network.services.renterFullOrBalanceAmountRub
 import my.drivebit.network.services.renterFullOrBalancePaymentLabel
@@ -60,6 +62,8 @@ fun MyBookingsPage() {
     val isLoading by viewModel.isLoading.collectAsState()
     val error by viewModel.error.collectAsState()
     val actionInProgress by viewModel.actionInProgress.collectAsState()
+    val extensionDraftBookingId by viewModel.extensionDraftBookingId.collectAsState()
+    val extensionNewEndAt by viewModel.extensionNewEndAt.collectAsState()
 
     LaunchedEffect(Unit) {
         viewModel.loadBookings()
@@ -119,6 +123,24 @@ fun MyBookingsPage() {
                                 BookingItemCard(
                                     booking = booking,
                                     isActionInProgress = booking.id in actionInProgress,
+                                    isExtensionDraft = extensionDraftBookingId == booking.id,
+                                    extensionNewEndAt = extensionNewEndAt,
+                                    onExtensionNewEndAtChange = viewModel::updateExtensionNewEndAt,
+                                    onStartExtension = { viewModel.startExtensionDraft(booking.id) },
+                                    onCancelExtension = viewModel::cancelExtensionDraft,
+                                    onSubmitExtension = {
+                                        viewModel.submitExtensionRequest(booking.id)
+                                    },
+                                    onPayExtension = {
+                                        reachYandexGoalPayClick(
+                                            source = PaymentFunnelSource.MyBookings,
+                                            kind = PaymentFunnelKind.Full,
+                                            bookingId = booking.id,
+                                        )
+                                        navigationController?.navigateTo(
+                                            "/payment?bookingId=${booking.id}&mode=extension",
+                                        )
+                                    },
                                     onLeaveReview = {
                                         navigationController?.navigateTo(
                                             "/leave-review?carId=${booking.carId}&bookingId=${booking.id}",
@@ -179,6 +201,13 @@ fun MyBookingsPage() {
 private fun BookingItemCard(
     booking: BookingDTO,
     isActionInProgress: Boolean = false,
+    isExtensionDraft: Boolean = false,
+    extensionNewEndAt: String = "",
+    onExtensionNewEndAtChange: (String) -> Unit = {},
+    onStartExtension: () -> Unit = {},
+    onCancelExtension: () -> Unit = {},
+    onSubmitExtension: () -> Unit = {},
+    onPayExtension: () -> Unit = {},
     onLeaveReview: () -> Unit,
     onPay: () -> Unit,
     onPrepay: () -> Unit,
@@ -303,12 +332,113 @@ private fun BookingItemCard(
             }
         }
 
-        if (canPay || booking.canPayPrepayment || canLeaveReview || canDownloadContract || canSignContract) {
+        val pendingExtension =
+            booking.pendingExtensionEndAt?.takeIf { it.isNotBlank() }?.let { endAt ->
+                val formatted =
+                    runCatching {
+                        "${mapIso8601ToDateString(endAt)} ${mapIso8601ToTimeString(endAt)}"
+                    }.getOrElse { endAt.take(16) }
+                val amount = booking.pendingExtensionAmountRub()
+                "Запрос продления до $formatted" + if (amount > 0) " · $amount ₽" else ""
+            }
+        if (pendingExtension != null) {
+            Column(gap = 8.px) {
+                TextSmallBodyGray("ПРОДЛЕНИЕ")
+                Span({
+                    style {
+                        fontSize(14.px)
+                        color(CSSColors.Black)
+                    }
+                }) {
+                    Text(pendingExtension)
+                }
+            }
+        }
+
+        if (isExtensionDraft) {
+            Column(gap = 8.px, modifier = { width(100.percent) }) {
+                TextInputField(
+                    label = "Новая дата окончания (ISO, напр. 2026-06-10T18:00:00Z)",
+                    value = extensionNewEndAt,
+                    onValueChange = onExtensionNewEndAtChange,
+                )
+                Row(gap = 8.px) {
+                    Button({
+                        style {
+                            padding(8.px, 16.px)
+                            backgroundColor(CSSColors.Blue)
+                            color(CSSColors.White)
+                            border(0.px)
+                            borderRadius(8.px)
+                            fontSize(14.px)
+                            fontWeight("600")
+                            cursor(if (isActionInProgress) "default" else "pointer")
+                        }
+                        if (!isActionInProgress) onClick { onSubmitExtension() }
+                    }) {
+                        Text(if (isActionInProgress) "Отправка..." else "Отправить запрос")
+                    }
+                    Button({
+                        style {
+                            padding(8.px, 16.px)
+                            backgroundColor(CSSColors.White)
+                            color(CSSColors.Blue)
+                            border(1.px, LineStyle.Solid, CSSColors.Blue)
+                            borderRadius(8.px)
+                            fontSize(14.px)
+                            fontWeight("600")
+                            cursor("pointer")
+                        }
+                        onClick { onCancelExtension() }
+                    }) {
+                        Text("Отмена")
+                    }
+                }
+            }
+        }
+
+        if (canPay || booking.canPayPrepayment || canLeaveReview || canDownloadContract ||
+            canSignContract || booking.canRequestExtension || booking.canPayExtension
+        ) {
             Row(
                 justifyContent = JustifyContent.FlexStart,
                 gap = 8.px,
                 modifier = { width(100.percent) },
             ) {
+                if (booking.canRequestExtension && !isExtensionDraft) {
+                    Button({
+                        style {
+                            padding(8.px, 16.px)
+                            backgroundColor(CSSColors.White)
+                            color(CSSColors.Blue)
+                            border(1.px, LineStyle.Solid, CSSColors.Blue)
+                            borderRadius(8.px)
+                            fontSize(14.px)
+                            fontWeight("600")
+                            cursor("pointer")
+                        }
+                        onClick { onStartExtension() }
+                    }) {
+                        Text("Продлить")
+                    }
+                }
+                if (booking.canPayExtension) {
+                    Button({
+                        style {
+                            padding(8.px, 16.px)
+                            backgroundColor(CSSColors.Blue)
+                            color(CSSColors.White)
+                            border(0.px)
+                            borderRadius(8.px)
+                            fontSize(14.px)
+                            fontWeight("600")
+                            cursor("pointer")
+                        }
+                        onClick { onPayExtension() }
+                    }) {
+                        Text("Оплатить продление (${booking.pendingExtensionAmountRub()} ₽)")
+                    }
+                }
                 if (booking.canPayPrepayment) {
                     Button({
                         style {

@@ -78,6 +78,12 @@ interface ChatDetailViewModel {
         failUrl: String,
     )
 
+    fun payExtension(
+        bookingId: String,
+        returnUrl: String,
+        failUrl: String,
+    )
+
     fun signContract(
         bookingId: String,
         counterpartyUserId: String,
@@ -262,6 +268,19 @@ class ChatDetailViewModelImpl(
         checkoutBooking(
             bookingId = bookingId,
             kind = BookingCheckoutKind.Prepayment,
+            returnUrl = returnUrl,
+            failUrl = failUrl,
+        )
+    }
+
+    override fun payExtension(
+        bookingId: String,
+        returnUrl: String,
+        failUrl: String,
+    ) {
+        checkoutBooking(
+            bookingId = bookingId,
+            kind = BookingCheckoutKind.Extension,
             returnUrl = returnUrl,
             failUrl = failUrl,
         )

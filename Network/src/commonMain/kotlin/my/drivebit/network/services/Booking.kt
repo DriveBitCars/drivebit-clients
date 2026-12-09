@@ -41,6 +41,15 @@ interface Booking {
     suspend fun signContractAsRenter(bookingId: String): BookingDTO
 
     suspend fun getContract(bookingId: String): GetBookingContractResult
+
+    suspend fun requestExtension(
+        bookingId: String,
+        newEndAt: String,
+    ): BookingDTO = throw NotImplementedError("requestExtension")
+
+    suspend fun acceptExtension(bookingId: String): BookingDTO = throw NotImplementedError("acceptExtension")
+
+    suspend fun rejectExtension(bookingId: String): BookingDTO = throw NotImplementedError("rejectExtension")
 }
 
 sealed class GetBookingContractResult {
@@ -105,6 +114,13 @@ data class BookingDTO(
     @JsonNames("prepaymentAvailable", "prepayment_available") val prepaymentAvailable: Boolean = false,
     @JsonNames("canPayPrepayment", "can_pay_prepayment") val canPayPrepayment: Boolean = false,
     @JsonNames("canPayFullAmount", "can_pay_full_amount") val canPayFullAmount: Boolean = false,
+    @JsonNames("extensionStatus", "ExtensionStatus") val extensionStatus: String = "None",
+    @JsonNames("canRequestExtension", "CanRequestExtension") val canRequestExtension: Boolean = false,
+    @JsonNames("pendingExtensionEndAt", "PendingExtensionEndAt") val pendingExtensionEndAt: String? = null,
+    @JsonNames("pendingExtensionAmount", "PendingExtensionAmount") val pendingExtensionAmount: Double? = null,
+    @JsonNames("canAcceptExtension", "CanAcceptExtension") val canAcceptExtension: Boolean = false,
+    @JsonNames("canRejectExtension", "CanRejectExtension") val canRejectExtension: Boolean = false,
+    @JsonNames("canPayExtension", "CanPayExtension") val canPayExtension: Boolean = false,
     @JsonNames("canLeaveReview", "can_leave_review") val canLeaveReview: Boolean = false,
     @JsonNames("contractSignedByOwner", "contract_signed_by_owner") val contractSignedByOwner: Boolean = false,
     @JsonNames("contractSignedByRenter", "contract_signed_by_renter") val contractSignedByRenter: Boolean = false,
@@ -129,7 +145,16 @@ data class BookingDTO(
 enum class BookingCheckoutKind {
     Prepayment,
     FullOrBalance,
+    Extension,
 }
+
+@Serializable
+data class RequestBookingExtensionRequest(
+    val newEndAt: String,
+)
+
+fun BookingDTO.pendingExtensionAmountRub(): Int =
+    kotlin.math.round(pendingExtensionAmount ?: 0.0).toInt()
 
 fun BookingDTO.statusAllowsRenterPayment(): Boolean = canPayFullAmount
 
@@ -248,10 +273,51 @@ fun BookingDTO.signContractChatRole(counterpartyUserId: String): SignContractCha
     }
 
 fun BookingDTO.isTerminalRenterBooking(): Boolean =
-    status.equals("Completed", ignoreCase = true) ||
-        status.equals("Cancelled", ignoreCase = true) ||
-        status.equals("Canceled", ignoreCase = true) ||
-        status.equals("Declined", ignoreCase = true)
+    when (statusGroup()) {
+        BookingStatusGroup.Cancelled,
+        BookingStatusGroup.Completed,
+        -> true
+        BookingStatusGroup.New,
+        BookingStatusGroup.Active,
+        -> false
+    }
+
+enum class BookingStatusGroup(
+    val label: String,
+) {
+    New("Новые"),
+    Active("Активные"),
+    Completed("Завершенные"),
+    Cancelled("Отмененные"),
+}
+
+fun bookingStatusGroup(status: String): BookingStatusGroup {
+    val normalized = status.trim().lowercase()
+    return when (normalized) {
+        "pending", "awaitingownerconfirmation" -> BookingStatusGroup.New
+        "completed", "завершенные", "завершено", "завершена" -> BookingStatusGroup.Completed
+        "declinedbyrenter",
+        "declinedbyowner",
+        "expired",
+        "paymentexpired",
+        "refunded",
+        "cancelled",
+        "canceled",
+        "declined",
+        "отменено владельцем",
+        "отменено арендатором",
+        "отмененные",
+        "отменено",
+        "отклонено",
+        -> BookingStatusGroup.Cancelled
+        else -> BookingStatusGroup.Active
+    }
+}
+
+fun BookingDTO.statusGroup(): BookingStatusGroup = bookingStatusGroup(status)
+
+fun List<BookingDTO>.filterByStatusGroup(group: BookingStatusGroup?): List<BookingDTO> =
+    if (group == null) this else filter { it.statusGroup() == group }
 
 class BookingImpl(
     private val unauthorizedHttpClient: HttpClient,
@@ -316,6 +382,31 @@ class BookingImpl(
     override suspend fun signContractAsRenter(bookingId: String): BookingDTO {
         val url = "${DEFAULT_BASE_URL}Booking/$bookingId/sign-contract-as-renter"
         val response = authorizedHttpClient.post(url) { }
+        return response.parseResponse()
+    }
+
+    override suspend fun requestExtension(
+        bookingId: String,
+        newEndAt: String,
+    ): BookingDTO {
+        val url = "${DEFAULT_BASE_URL}Booking/my/as-renter/$bookingId/extension-request"
+        val response =
+            authorizedHttpClient.post(url) {
+                contentType(ContentType.Application.Json)
+                setBody(RequestBookingExtensionRequest(newEndAt = newEndAt))
+            }
+        return response.parseResponse()
+    }
+
+    override suspend fun acceptExtension(bookingId: String): BookingDTO {
+        val url = "${DEFAULT_BASE_URL}Booking/my/as-owner/$bookingId/extension/accept"
+        val response = authorizedHttpClient.put(url) { }
+        return response.parseResponse()
+    }
+
+    override suspend fun rejectExtension(bookingId: String): BookingDTO {
+        val url = "${DEFAULT_BASE_URL}Booking/my/as-owner/$bookingId/extension/reject"
+        val response = authorizedHttpClient.put(url) { }
         return response.parseResponse()
     }
 

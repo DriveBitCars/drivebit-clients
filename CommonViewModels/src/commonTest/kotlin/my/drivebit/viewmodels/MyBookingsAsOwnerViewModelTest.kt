@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.runTest
 import my.drivebit.network.NetworkException
 import my.drivebit.network.services.Booking
 import my.drivebit.network.services.BookingDTO
+import my.drivebit.network.services.BookingStatusGroup
 import my.drivebit.network.services.CheckBookingAvailabilityRequest
 import my.drivebit.network.services.CheckBookingAvailabilityResponse
 import my.drivebit.network.services.CreateBookingRequest
@@ -161,5 +162,36 @@ class MyBookingsAsOwnerViewModelTest {
                 "Подтвердить сделку нельзя: загрузите документы в профиле и дождитесь их проверки.",
                 viewModel.error.value,
             )
+        }
+
+    @Test
+    fun `setStatusGroupFilter narrows filteredBookings and clear restores all`() =
+        runTest(StandardTestDispatcher()) {
+            val fakeBooking =
+                MyBookingsFakeBooking(
+                    ownerBookings =
+                        listOf(
+                            sampleBooking("new-1").copy(status = "Pending"),
+                            sampleBooking("active-1").copy(status = "Active"),
+                            sampleBooking("done-1").copy(status = "Completed"),
+                            sampleBooking("cancel-1").copy(status = "DeclinedByOwner"),
+                        ),
+                )
+            val testScope = CoroutineScope(SupervisorJob() + coroutineContext)
+            val viewModel = MyBookingsAsOwnerViewModelImpl(fakeBooking, testScope)
+
+            viewModel.loadBookings()
+            advanceUntilIdle()
+
+            assertEquals(4, viewModel.filteredBookings.value.size)
+
+            viewModel.setStatusGroupFilter(BookingStatusGroup.New)
+            assertEquals(listOf("new-1"), viewModel.filteredBookings.value.map { it.id })
+
+            viewModel.setStatusGroupFilter(BookingStatusGroup.Active)
+            assertEquals(listOf("active-1"), viewModel.filteredBookings.value.map { it.id })
+
+            viewModel.setStatusGroupFilter(null)
+            assertEquals(4, viewModel.filteredBookings.value.size)
         }
 }

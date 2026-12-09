@@ -49,7 +49,9 @@ import my.drivebit.network.services.contractDownloadPageUrl
 import my.drivebit.network.services.isLeaveReviewForCarAction
 import my.drivebit.network.services.leaveReviewBookingIdForAction
 import my.drivebit.network.services.leaveReviewCarIdForAction
+import my.drivebit.network.services.isPayExtensionAction
 import my.drivebit.network.services.payBookingIdForAction
+import my.drivebit.network.services.pendingExtensionAmountRub
 import my.drivebit.network.services.prepaymentButtonLabel
 import my.drivebit.network.services.renterFullOrBalanceAmountRub
 import my.drivebit.network.services.renterFullOrBalancePaymentLabel
@@ -184,6 +186,13 @@ data class ChatScreen(
                                             failUrl = MOBILE_PAYMENT_FAIL_URL,
                                         )
                                     },
+                                    onPayExtension = { bookingId ->
+                                        viewModel.payExtension(
+                                            bookingId = bookingId,
+                                            returnUrl = MOBILE_PAYMENT_SUCCESS_URL,
+                                            failUrl = MOBILE_PAYMENT_FAIL_URL,
+                                        )
+                                    },
                                     onLeaveReviewForCar = { carId, bookingId ->
                                         navigator.push(
                                             LeaveReviewScreen(
@@ -255,6 +264,7 @@ private fun MessageBubble(
     signActionInProgress: Set<String> = emptySet(),
     onPrepayBooking: (String) -> Unit = {},
     onPayBooking: (String) -> Unit = {},
+    onPayExtension: (String) -> Unit = {},
     onLeaveReviewForCar: (carId: String, bookingId: String?) -> Unit = { _, _ -> },
     onLeaveReviewForRenter: () -> Unit = {},
     onSignContract: (bookingId: String, counterpartyUserId: String) -> Unit = { _, _ -> },
@@ -364,11 +374,19 @@ private fun MessageBubble(
                         }
                     }
                     if (bookingIdForPay != null) {
+                        val payExtension = message.isPayExtensionAction()
                         val fullPayLabel =
-                            bookingForPay?.let { booking ->
-                                "${booking.renterFullOrBalancePaymentLabel()} (${booking.renterFullOrBalanceAmountRub()} ₽)"
-                            } ?: if (isPaying) "Загрузка…" else "Оплатить"
-                        if (bookingForPay?.canPayPrepayment == true) {
+                            when {
+                                payExtension ->
+                                    bookingForPay?.let { booking ->
+                                        "Оплатить продление (${booking.pendingExtensionAmountRub()} ₽)"
+                                    } ?: if (isPaying) "Загрузка…" else "Оплатить продление"
+                                else ->
+                                    bookingForPay?.let { booking ->
+                                        "${booking.renterFullOrBalancePaymentLabel()} (${booking.renterFullOrBalanceAmountRub()} ₽)"
+                                    } ?: if (isPaying) "Загрузка…" else "Оплатить"
+                            }
+                        if (!payExtension && bookingForPay?.canPayPrepayment == true) {
                             Button(
                                 onClick = { onPrepayBooking(bookingIdForPay) },
                                 enabled = !isPaying,
@@ -378,7 +396,13 @@ private fun MessageBubble(
                             }
                         }
                         Button(
-                            onClick = { onPayBooking(bookingIdForPay) },
+                            onClick = {
+                                if (payExtension) {
+                                    onPayExtension(bookingIdForPay)
+                                } else {
+                                    onPayBooking(bookingIdForPay)
+                                }
+                            },
                             enabled = !isPaying,
                             modifier = Modifier.padding(top = 8.dp),
                         ) {

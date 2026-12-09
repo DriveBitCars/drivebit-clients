@@ -39,7 +39,9 @@ import my.drivebit.network.services.isLeaveReviewForCarAction
 import my.drivebit.network.services.leaveReviewBookingIdForAction
 import my.drivebit.network.services.leaveReviewCarIdForAction
 import my.drivebit.network.services.leaveReviewPagePath
+import my.drivebit.network.services.isPayExtensionAction
 import my.drivebit.network.services.payBookingIdForAction
+import my.drivebit.network.services.pendingExtensionAmountRub
 import my.drivebit.network.services.prepaymentButtonLabel
 import my.drivebit.network.services.renterFullOrBalanceAmountRub
 import my.drivebit.network.services.renterFullOrBalancePaymentLabel
@@ -378,6 +380,20 @@ fun ChatDetailPage() {
                                                 failUrl = "$origin/payment-failure",
                                             )
                                         },
+                                        onPayExtension = { bookingId ->
+                                            lastChatPayKind = PaymentFunnelKind.Full
+                                            reachYandexGoalPayClick(
+                                                source = PaymentFunnelSource.Chat,
+                                                kind = PaymentFunnelKind.Full,
+                                                bookingId = bookingId,
+                                            )
+                                            val origin = window.location.origin
+                                            viewModel.payExtension(
+                                                bookingId = bookingId,
+                                                returnUrl = "$origin/payment-success",
+                                                failUrl = "$origin/payment-failure",
+                                            )
+                                        },
                                         onSignContract = { bookingId, counterpartyUserId ->
                                             val role =
                                                 bookingPaymentById[bookingId]
@@ -540,6 +556,7 @@ private fun MessageBubble(
     signActionInProgress: Set<String> = emptySet(),
     onPrepayBooking: (String) -> Unit = {},
     onPayBooking: (String) -> Unit = {},
+    onPayExtension: (String) -> Unit = {},
     onSignContract: (bookingId: String, counterpartyUserId: String) -> Unit = { _, _ -> },
 ) {
     val isSystemMessage = message.isSystemMessage
@@ -652,12 +669,20 @@ private fun MessageBubble(
                         }
                     }
                     if (bookingIdForPay != null) {
+                        val payExtension = message.isPayExtensionAction()
                         val fullPayLabel =
-                            bookingForPay?.let { booking ->
-                                "${booking.renterFullOrBalancePaymentLabel()} (${booking.renterFullOrBalanceAmountRub()} ₽)"
-                            } ?: "Оплатить"
+                            when {
+                                payExtension ->
+                                    bookingForPay?.let { booking ->
+                                        "Оплатить продление (${booking.pendingExtensionAmountRub()} ₽)"
+                                    } ?: "Оплатить продление"
+                                else ->
+                                    bookingForPay?.let { booking ->
+                                        "${booking.renterFullOrBalancePaymentLabel()} (${booking.renterFullOrBalanceAmountRub()} ₽)"
+                                    } ?: "Оплатить"
+                            }
                         Column(gap = 8.px, modifier = { width(100.percent); maxWidth(280.px) }) {
-                            if (bookingForPay?.canPayPrepayment == true) {
+                            if (!payExtension && bookingForPay?.canPayPrepayment == true) {
                                 ActionButton(
                                     text = bookingForPay.prepaymentButtonLabel(),
                                     enabledColor = CSSColors.Blue,
@@ -669,7 +694,13 @@ private fun MessageBubble(
                                 text = fullPayLabel,
                                 enabledColor = CSSColors.Blue,
                                 viewModel = payButtonVm,
-                                onClick = { onPayBooking(bookingIdForPay) },
+                                onClick = {
+                                    if (payExtension) {
+                                        onPayExtension(bookingIdForPay)
+                                    } else {
+                                        onPayBooking(bookingIdForPay)
+                                    }
+                                },
                             )
                         }
                     }

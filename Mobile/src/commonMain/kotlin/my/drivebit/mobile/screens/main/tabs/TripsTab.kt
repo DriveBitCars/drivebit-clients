@@ -15,6 +15,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +41,7 @@ import my.drivebit.network.services.InspectionActType
 import my.drivebit.network.services.canShowSignContractAsRenter
 import my.drivebit.network.services.contractDownloadPageUrl
 import my.drivebit.network.services.inspectionActTitle
+import my.drivebit.network.services.pendingExtensionAmountRub
 import my.drivebit.network.services.prepaymentButtonLabel
 import my.drivebit.network.services.renterFullOrBalanceAmountRub
 import my.drivebit.network.services.renterFullOrBalancePaymentLabel
@@ -78,6 +80,8 @@ object TripsTab : Tab {
         val error by viewModel.error.collectAsState()
         val isPaying by viewModel.isPaying.collectAsState()
         val actionInProgress by viewModel.actionInProgress.collectAsState()
+        val extensionDraftBookingId by viewModel.extensionDraftBookingId.collectAsState()
+        val extensionNewEndAt by viewModel.extensionNewEndAt.collectAsState()
         val uriHandler = LocalUriHandler.current
         var payInfo by remember { mutableStateOf<String?>(null) }
 
@@ -168,6 +172,19 @@ object TripsTab : Tab {
                                 booking = booking,
                                 isPaying = isPaying,
                                 isActionInProgress = booking.id in actionInProgress,
+                                isExtensionDraft = extensionDraftBookingId == booking.id,
+                                extensionNewEndAt = extensionNewEndAt,
+                                onExtensionNewEndAtChange = viewModel::updateExtensionNewEndAt,
+                                onStartExtension = { viewModel.startExtensionDraft(booking.id) },
+                                onCancelExtension = viewModel::cancelExtensionDraft,
+                                onSubmitExtension = { viewModel.submitExtensionRequest(booking.id) },
+                                onPayExtension = {
+                                    viewModel.payExtension(
+                                        bookingId = booking.id,
+                                        returnUrl = MOBILE_PAYMENT_SUCCESS_URL,
+                                        failUrl = MOBILE_PAYMENT_FAIL_URL,
+                                    )
+                                },
                                 onLeaveReview = {
                                     navigator.push(
                                         LeaveReviewScreen(
@@ -211,6 +228,13 @@ internal fun BookingItemCard(
     booking: BookingDTO,
     isPaying: Boolean = false,
     isActionInProgress: Boolean = false,
+    isExtensionDraft: Boolean = false,
+    extensionNewEndAt: String = "",
+    onExtensionNewEndAtChange: (String) -> Unit = {},
+    onStartExtension: () -> Unit = {},
+    onCancelExtension: () -> Unit = {},
+    onSubmitExtension: () -> Unit = {},
+    onPayExtension: () -> Unit = {},
     onLeaveReview: () -> Unit,
     onPay: () -> Unit = {},
     onPrepay: () -> Unit = {},
@@ -233,7 +257,14 @@ internal fun BookingItemCard(
     val canShowInspectionActs = visibleInspectionActs.isNotEmpty()
     val fullPaymentLabel =
         "${booking.renterFullOrBalancePaymentLabel()} (${booking.renterFullOrBalanceAmountRub()} ₽)"
-    val showActions = canPay || booking.canPayPrepayment || canLeaveReview || canDownloadContract || canSignContract
+    val showActions =
+        canPay || booking.canPayPrepayment || canLeaveReview || canDownloadContract ||
+            canSignContract || booking.canRequestExtension || booking.canPayExtension
+    val pendingExtension =
+        booking.pendingExtensionEndAt?.takeIf { it.isNotBlank() }?.let { endAt ->
+            val amount = booking.pendingExtensionAmountRub()
+            "Продление до ${endAt.take(16)}" + if (amount > 0) " · $amount ₽" else ""
+        }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -273,8 +304,67 @@ internal fun BookingItemCard(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (pendingExtension != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = pendingExtension,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            if (isExtensionDraft) {
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = extensionNewEndAt,
+                    onValueChange = onExtensionNewEndAtChange,
+                    label = { Text("Новая дата окончания (ISO)") },
+                    placeholder = { Text("2026-06-10T18:00:00Z") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = onSubmitExtension,
+                    enabled = !isActionInProgress,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (isActionInProgress) "Отправка..." else "Отправить запрос")
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onCancelExtension,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Отмена")
+                }
+            }
             if (showActions) {
                 Spacer(modifier = Modifier.height(12.dp))
+                if (booking.canRequestExtension && !isExtensionDraft) {
+                    OutlinedButton(
+                        onClick = onStartExtension,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Продлить")
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+                if (booking.canPayExtension) {
+                    Button(
+                        onClick = onPayExtension,
+                        enabled = !isPaying,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            if (isPaying) {
+                                "Загрузка…"
+                            } else {
+                                "Оплатить продление (${booking.pendingExtensionAmountRub()} ₽)"
+                            },
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
                 if (booking.canPayPrepayment) {
                     Button(
                         onClick = onPrepay,

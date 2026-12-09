@@ -487,6 +487,17 @@ fun CarEditPage() {
                             )
 
                             TextInputField(
+                                label = "Перепробег, ₽/км",
+                                value = formData.overMileageCostPerKm,
+                                onValueChange = { newValue ->
+                                    if (newValue.isEmpty() || newValue.toDoubleOrNull() != null) {
+                                        viewModel.handleIntent(CarEditIntent.UpdateOverMileageCostPerKm(newValue))
+                                    }
+                                },
+                                numeric = true,
+                            )
+
+                            TextInputField(
                                 label = "Год выпуска",
                                 value = formData.productionYear,
                                 onValueChange = { newValue ->

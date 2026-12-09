@@ -62,6 +62,7 @@ private class FakeBooking(
     private val calculateResult: (CheckBookingAvailabilityRequest) -> CheckBookingAvailabilityResponse,
     private val createStatus: String = "Pending",
     private val createError: Exception? = null,
+    var myAsRenter: List<my.drivebit.network.services.BookingDTO> = emptyList(),
 ) : Booking {
     var calculateCalls = mutableListOf<CheckBookingAvailabilityRequest>()
     var createCalls = 0
@@ -72,7 +73,7 @@ private class FakeBooking(
         return calculateResult(request)
     }
 
-    override suspend fun getMyAsRenter() = emptyList<my.drivebit.network.services.BookingDTO>()
+    override suspend fun getMyAsRenter() = myAsRenter
 
     override suspend fun getMyAsOwner() = throw NotImplementedError()
 
@@ -141,6 +142,12 @@ private class FakePayment : Payment {
         prepayCalls++
         return PayBookingResult.Failed("unused in test")
     }
+
+    override suspend fun registerBookingExtensionPayment(
+        bookingId: String,
+        returnUrl: String,
+        failUrl: String,
+    ): PayBookingResult = PayBookingResult.Failed("unused in test")
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -674,6 +681,95 @@ class RentViewModelTest {
             val after = viewModel.state.value as RentState.Book
             assertEquals("booking-1", after.pendingPaymentBookingId)
             assertTrue(after.pendingBookingPaymentUi is PendingBookingPaymentUi.AwaitingOwnerConfirmation)
+        }
+
+    @Test
+    fun `refresh clears pending after DeclinedByOwner so same dates can be rebooked`() =
+        runTest(StandardTestDispatcher()) {
+            val testScope = CoroutineScope(SupervisorJob() + coroutineContext)
+            val start = "2026-12-10T00:00:00Z"
+            val end = "2026-12-11T00:00:00Z"
+            val booking =
+                FakeBooking(
+                    calculateResult = { CheckBookingAvailabilityResponse(isAvailable = true, estimatedPrice = 4.0) },
+                )
+            val viewModel =
+                RentViewModelImpl(
+                    booking = booking,
+                    payment = FakePayment(),
+                    storage = FakeStorage(isLoggedIn = true),
+                    carId = "car-1",
+                    coroutineScope = testScope,
+                )
+            viewModel.setStartDate(start)
+            advanceUntilIdle()
+            viewModel.setEndDate(end)
+            advanceUntilIdle()
+            viewModel.onBookClick()
+            advanceUntilIdle()
+            assertEquals("booking-1", (viewModel.state.value as RentState.Book).pendingPaymentBookingId)
+
+            booking.myAsRenter =
+                listOf(
+                    my.drivebit.network.services.BookingDTO(
+                        id = "booking-1",
+                        carId = "car-1",
+                        renterId = "renter-1",
+                        ownerId = "owner-1",
+                        startAt = start,
+                        endAt = end,
+                        totalAmount = 4.0,
+                        status = "DeclinedByOwner",
+                        statusTranslate = "Отменено владельцем",
+                        createdAt = "2026-12-09T10:00:00Z",
+                    ),
+                )
+            viewModel.refreshPendingBookingForCurrentSelection()
+            advanceUntilIdle()
+
+            val afterDecline = viewModel.state.value as RentState.Book
+            assertNull(afterDecline.pendingPaymentBookingId)
+            assertNull(afterDecline.pendingBookingPaymentUi)
+
+            viewModel.onBookClick()
+            advanceUntilIdle()
+            assertEquals("booking-2", (viewModel.state.value as RentState.Book).pendingPaymentBookingId)
+            assertEquals(2, booking.createCalls)
+        }
+
+    @Test
+    fun `refresh clears stale pending when cancelled booking is absent from list`() =
+        runTest(StandardTestDispatcher()) {
+            val testScope = CoroutineScope(SupervisorJob() + coroutineContext)
+            val start = "2026-12-10T00:00:00Z"
+            val end = "2026-12-11T00:00:00Z"
+            val booking =
+                FakeBooking(
+                    calculateResult = { CheckBookingAvailabilityResponse(isAvailable = true, estimatedPrice = 4.0) },
+                )
+            val viewModel =
+                RentViewModelImpl(
+                    booking = booking,
+                    payment = FakePayment(),
+                    storage = FakeStorage(isLoggedIn = true),
+                    carId = "car-1",
+                    coroutineScope = testScope,
+                )
+            viewModel.setStartDate(start)
+            advanceUntilIdle()
+            viewModel.setEndDate(end)
+            advanceUntilIdle()
+            viewModel.onBookClick()
+            advanceUntilIdle()
+            assertNotNull((viewModel.state.value as RentState.Book).pendingPaymentBookingId)
+
+            booking.myAsRenter = emptyList()
+            viewModel.refreshPendingBookingForCurrentSelection()
+            advanceUntilIdle()
+
+            val after = viewModel.state.value as RentState.Book
+            assertNull(after.pendingPaymentBookingId)
+            assertNull(after.pendingBookingPaymentUi)
         }
 
     @Test
