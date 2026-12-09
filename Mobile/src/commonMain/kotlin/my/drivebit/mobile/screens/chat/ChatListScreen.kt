@@ -29,6 +29,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import kotlinx.coroutines.delay
 import kotlinx.datetime.Instant
 import my.drivebit.network.services.ChatListDto
+import my.drivebit.network.services.previewText
 import my.drivebit.ui.components.ApplicationTopBar
 import my.drivebit.ui.components.Loader
 import my.drivebit.ui.components.VerificationBadgeRow
@@ -99,7 +100,7 @@ private fun ChatListItem(
     onClick: () -> Unit,
 ) {
     val participantName = chat.participant.name?.takeIf { it.isNotBlank() } ?: "Собеседник"
-    val lastMessageText = chat.lastMessage?.text?.takeIf { it.isNotBlank() } ?: "Нет сообщений"
+    val lastMessageText = chat.lastMessage?.previewText()?.takeIf { it.isNotBlank() } ?: "Нет сообщений"
     val relativeTime =
         runCatching {
             chat.lastMessage?.createdAt?.let { formatRelativeTime(Instant.parse(it)) } ?: ""

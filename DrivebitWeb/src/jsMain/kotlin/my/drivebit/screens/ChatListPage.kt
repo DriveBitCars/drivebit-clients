@@ -24,6 +24,7 @@ import my.drivebit.components.TextSmartHeader
 import my.drivebit.components.VerificationBadgeRow
 import my.drivebit.design.CSSColors
 import my.drivebit.network.services.ChatListDto
+import my.drivebit.network.services.previewText
 import my.drivebit.utils.formatRelativeTime
 import my.drivebit.viewmodels.ChatListViewModel
 import my.drivebit.viewmodels.VerificationLabels
@@ -112,7 +113,7 @@ private fun ChatListItem(
     onClick: () -> Unit,
 ) {
     val participantName = chat.participant.name?.takeIf { it.isNotBlank() } ?: "Собеседник"
-    val lastMessageText = chat.lastMessage?.text?.takeIf { it.isNotBlank() } ?: ""
+    val lastMessageText = chat.lastMessage?.previewText().orEmpty()
     val relativeTime =
         runCatching {
             chat.lastMessage?.createdAt?.let { formatRelativeTime(Instant.parse(it)) } ?: ""

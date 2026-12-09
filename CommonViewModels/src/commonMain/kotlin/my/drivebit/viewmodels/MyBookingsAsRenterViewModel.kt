@@ -45,6 +45,23 @@ interface MyBookingsAsRenterViewModel {
         failUrl: String,
     )
 
+    fun payExtension(
+        bookingId: String,
+        returnUrl: String,
+        failUrl: String,
+    )
+
+    val extensionDraftBookingId: StateFlow<String?>
+    val extensionNewEndAt: StateFlow<String>
+
+    fun startExtensionDraft(bookingId: String)
+
+    fun updateExtensionNewEndAt(value: String)
+
+    fun cancelExtensionDraft()
+
+    fun submitExtensionRequest(bookingId: String)
+
     fun signContractAsRenter(bookingId: String)
 }
 
@@ -73,6 +90,12 @@ class MyBookingsAsRenterViewModelImpl(
 
     private val _signEffects = MutableSharedFlow<ContractSignEffect>(extraBufferCapacity = 1)
     override val signEffects: SharedFlow<ContractSignEffect> = _signEffects.asSharedFlow()
+
+    private val _extensionDraftBookingId = MutableStateFlow<String?>(null)
+    override val extensionDraftBookingId: StateFlow<String?> = _extensionDraftBookingId.asStateFlow()
+
+    private val _extensionNewEndAt = MutableStateFlow("")
+    override val extensionNewEndAt: StateFlow<String> = _extensionNewEndAt.asStateFlow()
 
     override fun loadBookings() {
         if (_isLoading.value) return
@@ -128,6 +151,62 @@ class MyBookingsAsRenterViewModelImpl(
             returnUrl = returnUrl,
             failUrl = failUrl,
         )
+    }
+
+    override fun payExtension(
+        bookingId: String,
+        returnUrl: String,
+        failUrl: String,
+    ) {
+        checkoutBooking(
+            bookingId = bookingId,
+            kind = BookingCheckoutKind.Extension,
+            returnUrl = returnUrl,
+            failUrl = failUrl,
+        )
+    }
+
+    override fun startExtensionDraft(bookingId: String) {
+        _extensionDraftBookingId.value = bookingId
+        _extensionNewEndAt.value = ""
+        _error.value = null
+    }
+
+    override fun updateExtensionNewEndAt(value: String) {
+        _extensionNewEndAt.value = value
+    }
+
+    override fun cancelExtensionDraft() {
+        _extensionDraftBookingId.value = null
+        _extensionNewEndAt.value = ""
+    }
+
+    override fun submitExtensionRequest(bookingId: String) {
+        val newEndAt = _extensionNewEndAt.value.trim()
+        if (bookingId.isBlank() || newEndAt.isBlank() || bookingId in _actionInProgress.value) return
+        coroutineScope.safeLaunchWithErrorHandler(
+            isLoading = { false },
+            setLoading = { },
+            setError = { message -> _error.value = message },
+            errorHandler = { e ->
+                ErrorHandler.extractErrorMessage(
+                    exception = e,
+                    defaultNetworkError = "Ошибка сети",
+                    defaultGenericError = "Не удалось отправить запрос на продление",
+                )
+            },
+        ) {
+            _actionInProgress.update { it + bookingId }
+            try {
+                val updated = booking.requestExtension(bookingId, newEndAt)
+                _bookings.update { list -> list.map { if (it.id == bookingId) updated else it } }
+                _extensionDraftBookingId.value = null
+                _extensionNewEndAt.value = ""
+                _error.value = null
+            } finally {
+                _actionInProgress.update { it - bookingId }
+            }
+        }
     }
 
     private fun checkoutBooking(

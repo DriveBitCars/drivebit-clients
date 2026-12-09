@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import my.drivebit.components.ErrorContainer
 import my.drivebit.components.Loader
+import my.drivebit.components.TextInputField
 import my.drivebit.shell.PageWithLogo
 import my.drivebit.components.TelegramUnlinkConfirmDialog
 import my.drivebit.components.TextError
@@ -31,6 +32,7 @@ import my.drivebit.utils.mapIso8601ToMonthYearString
 import my.drivebit.viewmodels.AvatarUploadState
 import my.drivebit.viewmodels.AvatarUploadViewModel
 import my.drivebit.viewmodels.IconUserViewModel
+import my.drivebit.viewmodels.OwnerBankCardViewModel
 import my.drivebit.viewmodels.ProfileState
 import my.drivebit.viewmodels.ProfileViewModel
 import my.drivebit.viewmodels.TelegramLinkUiState
@@ -362,6 +364,105 @@ fun ProfilePage(viewModel: ProfileViewModel = koinInject()) {
                             isLast = true,
                         )
 
+                        val ownerBankCardViewModel: OwnerBankCardViewModel = koinInject()
+                        val ownerBankCardState by ownerBankCardViewModel.state.collectAsState()
+                        LaunchedEffect(Unit) {
+                            ownerBankCardViewModel.load()
+                        }
+                        if (ownerBankCardState.visible) {
+                            ProfileSectionTitle("Банковская карта для выплат")
+                            when {
+                                ownerBankCardState.isLoading -> Loader()
+                                else -> {
+                                    if (!ownerBankCardState.isEditing && ownerBankCardState.current != null) {
+                                        val currentCard = ownerBankCardState.current!!
+                                        ProfileSettingsRow(
+                                            label = "Номер карты",
+                                            value = currentCard.maskedCardNumber,
+                                            actionLabel = "Изменить",
+                                            onAction = { ownerBankCardViewModel.startEditing() },
+                                        )
+                                        ProfileSettingsRow(
+                                            label = "Держатель",
+                                            value = currentCard.holderFullName,
+                                            actionLabel = null,
+                                            onAction = {},
+                                            isLast = ownerBankCardState.history.isEmpty(),
+                                        )
+                                    } else {
+                                        Div({
+                                            style {
+                                                display(DisplayStyle.Flex)
+                                                flexDirection(FlexDirection.Column)
+                                                gap(12.px)
+                                                padding(8.px, 0.px, 16.px, 0.px)
+                                            }
+                                        }) {
+                                            TextInputField(
+                                                label = "Номер карты",
+                                                value = ownerBankCardState.cardNumberInput,
+                                                onValueChange = ownerBankCardViewModel::updateCardNumber,
+                                                placeholder = "0000 0000 0000 0000",
+                                                maxLength = 19,
+                                            )
+                                            TextInputField(
+                                                label = "Держатель карты",
+                                                value = ownerBankCardState.holderFullNameInput,
+                                                onValueChange = ownerBankCardViewModel::updateHolderFullName,
+                                                placeholder = "IVAN IVANOV",
+                                            )
+                                            Div({
+                                                style {
+                                                    display(DisplayStyle.Flex)
+                                                    flexWrap(FlexWrap.Wrap)
+                                                    gap(10.px)
+                                                }
+                                            }) {
+                                                ProfileGhostButton(
+                                                    text =
+                                                        if (ownerBankCardState.isSaving) {
+                                                            "Сохранение..."
+                                                        } else {
+                                                            "Сохранить"
+                                                        },
+                                                    enabled = !ownerBankCardState.isSaving,
+                                                    onClick = { ownerBankCardViewModel.save() },
+                                                )
+                                                if (ownerBankCardState.current != null) {
+                                                    ProfileTextAction("Отмена") {
+                                                        ownerBankCardViewModel.cancelEditing()
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (ownerBankCardState.history.isNotEmpty()) {
+                                        Span({
+                                            style {
+                                                applyTypography(CSSTypography.Styles.body)
+                                                fontSize(CSSTypography.FontSize.sm)
+                                                color(CSSColors.Gray4)
+                                                marginBottom(8.px)
+                                                property("display", "block")
+                                            }
+                                        }) {
+                                            Text("Ранее указанные карты")
+                                        }
+                                        ownerBankCardState.history.forEachIndexed { index, card ->
+                                            ProfileSettingsRow(
+                                                label = card.maskedCardNumber,
+                                                value = card.holderFullName,
+                                                actionLabel = null,
+                                                onAction = {},
+                                                isLast = index == ownerBankCardState.history.lastIndex,
+                                            )
+                                        }
+                                    }
+                                    ownerBankCardState.error?.let { TextError(it) }
+                                }
+                            }
+                        }
+
                         ProfileSectionTitle("Уведомления")
 
                         val telegramLinkViewModel: TelegramLinkViewModel = koinInject()
@@ -521,8 +622,8 @@ private fun ProfileSectionTitle(text: String) {
 private fun ProfileSettingsRow(
     label: String,
     value: String?,
-    actionLabel: String,
-    onAction: () -> Unit,
+    actionLabel: String? = null,
+    onAction: () -> Unit = {},
     isLast: Boolean = false,
 ) {
     Div({
@@ -568,7 +669,9 @@ private fun ProfileSettingsRow(
                 Text(value?.takeIf { it.isNotBlank() } ?: "Не указано")
             }
         }
-        ProfileTextAction(actionLabel, onAction)
+        if (!actionLabel.isNullOrBlank()) {
+            ProfileTextAction(actionLabel, onAction)
+        }
     }
 }
 

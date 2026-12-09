@@ -24,6 +24,8 @@ import my.drivebit.network.services.Documents
 import my.drivebit.network.services.DocumentsImpl
 import my.drivebit.network.services.InspectionAct
 import my.drivebit.network.services.InspectionActImpl
+import my.drivebit.network.services.OwnerBankCardApi
+import my.drivebit.network.services.OwnerBankCardApiImpl
 import my.drivebit.network.services.Payment
 import my.drivebit.network.services.PaymentImpl
 import my.drivebit.network.services.Photo
@@ -133,6 +135,9 @@ val networkModule =
         }
         single<TelegramNotifications> {
             TelegramNotificationsImpl(get(named("authorized")))
+        }
+        single<OwnerBankCardApi> {
+            OwnerBankCardApiImpl(get(named("authorized")))
         }
         single<Car> {
             CarImpl(get(named("authorized")))

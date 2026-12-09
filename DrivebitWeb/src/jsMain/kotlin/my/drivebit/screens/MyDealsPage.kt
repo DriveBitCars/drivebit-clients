@@ -13,6 +13,7 @@ import my.drivebit.analytics.reachYandexGoalContractSignOk
 import my.drivebit.components.CenteredFormContainer
 import my.drivebit.components.Column
 import my.drivebit.components.FormSection
+import my.drivebit.components.HorizontalScrollRow
 import my.drivebit.components.Loader
 import my.drivebit.components.PageHeader
 import my.drivebit.components.Row
@@ -20,13 +21,16 @@ import my.drivebit.components.TextError
 import my.drivebit.components.TextSmallBodyGray
 import my.drivebit.components.TextSmartHeader
 import my.drivebit.components.VerificationBadgeRow
+import my.drivebit.components.filterChipStyle
 import my.drivebit.design.CSSColors
 import my.drivebit.navigation.LocalNavigationController
 import my.drivebit.network.services.BookingDTO
+import my.drivebit.network.services.BookingStatusGroup
 import my.drivebit.network.services.InspectionActType
 import my.drivebit.network.services.canShowSignContractAsOwner
 import my.drivebit.network.services.inspectionActPagePath
 import my.drivebit.network.services.inspectionActTitle
+import my.drivebit.network.services.pendingExtensionAmountRub
 import my.drivebit.network.services.statusAllowsContractDownload
 import my.drivebit.network.services.visibleInspectionActTypes
 import my.drivebit.shell.PageWithLogo
@@ -50,6 +54,8 @@ fun MyDealsPage() {
     val viewModel: MyBookingsAsOwnerViewModel = koinInject()
     val navigationController = LocalNavigationController.current
     val bookings by viewModel.bookings.collectAsState()
+    val filteredBookings by viewModel.filteredBookings.collectAsState()
+    val statusGroupFilter by viewModel.statusGroupFilter.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val error by viewModel.error.collectAsState()
     val actionInProgress by viewModel.actionInProgress.collectAsState()
@@ -85,7 +91,14 @@ fun MyDealsPage() {
     PageWithLogo {
         CenteredFormContainer(maxWidth = 600.px) {
             PageHeader {
-                TextSmartHeader("Мои сделки (${bookings.size})")
+                TextSmartHeader("Мои сделки (${filteredBookings.size})")
+            }
+
+            if (bookings.isNotEmpty()) {
+                DealsStatusFilterRow(
+                    selected = statusGroupFilter,
+                    onSelect = viewModel::setStatusGroupFilter,
+                )
             }
 
             FormSection {
@@ -103,17 +116,30 @@ fun MyDealsPage() {
                             Text("У вас пока нет заявок на аренду")
                         }
                     }
+                    filteredBookings.isEmpty() -> {
+                        Div({
+                            style {
+                                textAlign("center")
+                                padding(32.px)
+                                color(CSSColors.Gray600)
+                            }
+                        }) {
+                            Text("Нет сделок в выбранной группе")
+                        }
+                    }
                     else -> {
                         Column(gap = 16.px, modifier = { width(100.percent) }) {
                             if (error != null) {
                                 TextError(error ?: "Ошибка")
                             }
-                            bookings.forEach { booking ->
+                            filteredBookings.forEach { booking ->
                                 DealItemCard(
                                     booking = booking,
                                     isActionInProgress = booking.id in actionInProgress,
                                     onConfirm = { viewModel.confirmBooking(booking.id) },
                                     onDecline = { viewModel.declineBooking(booking.id) },
+                                    onAcceptExtension = { viewModel.acceptExtension(booking.id) },
+                                    onRejectExtension = { viewModel.rejectExtension(booking.id) },
                                     onSignContract = {
                                         reachYandexGoalContractSignClick(
                                             source = ContractFunnelSource.MyDeals,
@@ -148,11 +174,66 @@ fun MyDealsPage() {
 }
 
 @Composable
+private fun DealsStatusFilterRow(
+    selected: BookingStatusGroup?,
+    onSelect: (BookingStatusGroup?) -> Unit,
+) {
+    HorizontalScrollRow(gap = 8.px, modifier = {
+        marginTop(12.px)
+        marginBottom(12.px)
+    }) {
+        DealStatusChip(
+            label = "Все",
+            isSelected = selected == null,
+            onClick = { onSelect(null) },
+        )
+        BookingStatusGroup.entries.forEach { group ->
+            DealStatusChip(
+                label = group.label,
+                isSelected = selected == group,
+                onClick = { onSelect(if (selected == group) null else group) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun DealStatusChip(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    val style = filterChipStyle(isSelected)
+    Div({
+        style {
+            padding(8.px, 12.px)
+            backgroundColor(if (style.background == "blue") CSSColors.Blue else CSSColors.White)
+            borderRadius(8.px)
+            border(
+                1.px,
+                LineStyle.Solid,
+                if (style.border == "blue") CSSColors.Blue else CSSColors.Gray300,
+            )
+            cursor("pointer")
+            property("flex-shrink", "0")
+            property("white-space", "nowrap")
+            color(if (style.text == "white") CSSColors.White else CSSColors.Blue)
+            fontSize(14.px)
+        }
+        onClick { onClick() }
+    }) {
+        Text(label)
+    }
+}
+
+@Composable
 private fun DealItemCard(
     booking: BookingDTO,
     isActionInProgress: Boolean,
     onConfirm: () -> Unit,
     onDecline: () -> Unit,
+    onAcceptExtension: () -> Unit,
+    onRejectExtension: () -> Unit,
     onSignContract: () -> Unit,
     onDownloadContract: () -> Unit,
     onOpenInspectionAct: (InspectionActType) -> Unit,
@@ -338,6 +419,68 @@ private fun DealItemCard(
                         onClick { onOpenInspectionAct(type) }
                     }) {
                         Text(inspectionActTitle(type))
+                    }
+                }
+            }
+        }
+
+        val pendingExtension =
+            booking.pendingExtensionEndAt?.takeIf { it.isNotBlank() }?.let { endAt ->
+                val formatted =
+                    runCatching {
+                        "${mapIso8601ToDateString(endAt)} ${mapIso8601ToTimeString(endAt)}"
+                    }.getOrElse { endAt.take(16) }
+                val amount = booking.pendingExtensionAmountRub()
+                "Запрос продления до $formatted" + if (amount > 0) " · $amount ₽" else ""
+            }
+        if (pendingExtension != null) {
+            Column(gap = 8.px) {
+                TextSmallBodyGray("ПРОДЛЕНИЕ")
+                Span({
+                    style {
+                        fontSize(14.px)
+                        color(CSSColors.Black)
+                    }
+                }) {
+                    Text(pendingExtension)
+                }
+            }
+        }
+
+        if ((booking.canAcceptExtension || booking.canRejectExtension) && !isActionInProgress) {
+            Row(gap = 8.px, modifier = { width(100.percent) }) {
+                if (booking.canAcceptExtension) {
+                    Button({
+                        style {
+                            padding(8.px, 16.px)
+                            backgroundColor(CSSColors.Blue)
+                            color(CSSColors.White)
+                            border(0.px)
+                            borderRadius(6.px)
+                            cursor("pointer")
+                            fontSize(14.px)
+                            fontWeight("600")
+                        }
+                        onClick { onAcceptExtension() }
+                    }) {
+                        Text("Принять продление")
+                    }
+                }
+                if (booking.canRejectExtension) {
+                    Button({
+                        style {
+                            padding(8.px, 16.px)
+                            backgroundColor(CSSColors.Gray600)
+                            color(CSSColors.White)
+                            border(0.px)
+                            borderRadius(6.px)
+                            cursor("pointer")
+                            fontSize(14.px)
+                            fontWeight("600")
+                        }
+                        onClick { onRejectExtension() }
+                    }) {
+                        Text("Отклонить продление")
                     }
                 }
             }

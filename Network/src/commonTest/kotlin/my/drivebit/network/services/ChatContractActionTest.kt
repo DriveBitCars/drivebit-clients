@@ -55,6 +55,26 @@ class ChatContractActionTest {
     }
 
     @Test
+    fun payBookingIdForAction_returnsBookingIdForPayBookingExtension() {
+        val message =
+            MessageDto(
+                id = "4e",
+                chatId = "c1",
+                createdAt = "2026-05-28T12:00:00Z",
+                isSystemMessage = true,
+                systemMessageType = SystemMessageType.BookingExtensionAccepted,
+                messageActionBlock =
+                    MessageActionBlockDto(
+                        actionType = ActionTypeEnum.PayBookingExtension,
+                        actionParameters = mapOf("bookingId" to "770e8400-e29b-41d4-a716-446655440002"),
+                    ),
+            )
+
+        assertEquals("770e8400-e29b-41d4-a716-446655440002", message.payBookingIdForAction())
+        assertTrue(message.isPayExtensionAction())
+    }
+
+    @Test
     fun payBookingIdForAction_doesNotReturnForDownloadContract() {
         val message =
             MessageDto(

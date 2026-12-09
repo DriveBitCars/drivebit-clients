@@ -66,5 +66,13 @@ fun CarSpecsRow(car: CarDetailResponse) {
                 text = "${NumberFormatter.formatInt(availableMileage)} км/день",
             )
         }
+
+        val overMileage = car.overMileageCostPerKm
+        if (overMileage != null && overMileage > 0) {
+            CarSpecChip(
+                iconPath = PATH_DISTANCE_SVG,
+                text = "перепробег ${NumberFormatter.formatDouble(overMileage)} ₽/км",
+            )
+        }
     }
 }

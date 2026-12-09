@@ -133,6 +133,10 @@ sealed interface CarEditIntent {
         val value: String,
     ) : CarEditIntent
 
+    data class UpdateOverMileageCostPerKm(
+        val value: String,
+    ) : CarEditIntent
+
     data class SelectInsurance(
         val apiValue: String?,
     ) : CarEditIntent
@@ -453,6 +457,9 @@ class CarEditMviViewModelImpl(
             is CarEditIntent.UpdateAvailableMileagePerDayKm -> {
                 updateFormData { it.copy(availableMileagePerDayKm = intent.value) }
             }
+            is CarEditIntent.UpdateOverMileageCostPerKm -> {
+                updateFormData { it.copy(overMileageCostPerKm = intent.value) }
+            }
             is CarEditIntent.SelectInsurance -> {
                 val v = intent.apiValue?.trim()?.takeIf { it.isNotEmpty() }
                 updateFormData {
@@ -608,6 +615,8 @@ class CarEditMviViewModelImpl(
                 val depositValue = formData.deposit.takeIf { it.isNotBlank() }?.toIntOrNull()
                 val availableMileagePerDayKmValue =
                     formData.availableMileagePerDayKm.takeIf { it.isNotBlank() }?.toIntOrNull()
+                val overMileageCostPerKmValue =
+                    formData.overMileageCostPerKm.takeIf { it.isNotBlank() }?.toDoubleOrNull()
                 val request =
                     CarCreateRequest(
                         id = formData.carId,
@@ -635,6 +644,7 @@ class CarEditMviViewModelImpl(
                         seasonalPriceAdjustmentPercent = null,
                         deposit = depositValue,
                         availableMileagePerDayKm = availableMileagePerDayKmValue,
+                        overMileageCostPerKm = overMileageCostPerKmValue,
                         insurance = formData.insurance?.trim()?.takeIf { it.isNotEmpty() },
                         ParkingAssistances = emptyList(),
                         MultimediaSystemOptions = emptyList(),
@@ -841,6 +851,7 @@ class CarEditMviViewModelImpl(
                 NumberFormatter.formatInt(kotlin.math.round(seasonalPercent).toInt()),
             deposit = car.deposit?.takeIf { it > 0 }?.let { NumberFormatter.formatInt(it.toInt()) } ?: "",
             availableMileagePerDayKm = car.availableMileagePerDayKm?.let { NumberFormatter.formatInt(it) } ?: "",
+            overMileageCostPerKm = car.overMileageCostPerKm?.let { NumberFormatter.formatDouble(it) } ?: "",
             insurance = car.insurance?.trim()?.takeIf { it.isNotEmpty() },
             insuranceTranslate = car.insuranceTranslate?.trim()?.takeIf { it.isNotEmpty() },
             allowedTravelDestinations = car.resolvedAllowedTravelDestinations(),

@@ -25,6 +25,12 @@ interface Payment {
         returnUrl: String,
         failUrl: String,
     ): PayBookingResult
+
+    suspend fun registerBookingExtensionPayment(
+        bookingId: String,
+        returnUrl: String,
+        failUrl: String,
+    ): PayBookingResult
 }
 
 sealed class PayBookingResult {
@@ -75,6 +81,17 @@ class PaymentImpl(
             returnUrl = returnUrl,
             failUrl = failUrl,
         )
+
+    override suspend fun registerBookingExtensionPayment(
+        bookingId: String,
+        returnUrl: String,
+        failUrl: String,
+    ): PayBookingResult =
+        httpClient.registerBookingCheckout(
+            path = "${DEFAULT_BASE_URL}Payment/booking/$bookingId/pay-extension",
+            returnUrl = returnUrl,
+            failUrl = failUrl,
+        )
 }
 
 suspend fun Payment.checkoutBooking(
@@ -86,6 +103,7 @@ suspend fun Payment.checkoutBooking(
     when (kind) {
         BookingCheckoutKind.Prepayment -> registerBookingPrepayment(bookingId, returnUrl, failUrl)
         BookingCheckoutKind.FullOrBalance -> registerBookingPayment(bookingId, returnUrl, failUrl)
+        BookingCheckoutKind.Extension -> registerBookingExtensionPayment(bookingId, returnUrl, failUrl)
     }
 
 private suspend fun HttpClient.registerBookingCheckout(

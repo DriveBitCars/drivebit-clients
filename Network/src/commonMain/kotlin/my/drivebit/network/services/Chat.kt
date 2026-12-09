@@ -30,6 +30,7 @@ enum class ActionTypeEnum {
     LeaveReviewForCar,
     ConfirmBooking,
     DownloadContract,
+    PayBookingExtension,
     SignContract,
 }
 
@@ -80,6 +81,10 @@ enum class SystemMessageType {
     BookingRefunded,
     BookingStatusChanged,
     General,
+    BookingExtensionRequested,
+    BookingExtensionAccepted,
+    BookingExtensionRejected,
+    BookingExtensionPaid,
 }
 
 object SystemMessageTypeNullableSerializer : KSerializer<SystemMessageType?> {
@@ -184,7 +189,43 @@ data class ChatLastMessageDto(
     val createdAt: String,
     val senderId: String,
     val sender: MessageSenderDto? = null,
+    @JsonNames("isSystemMessage", "IsSystemMessage")
+    val isSystemMessage: Boolean = false,
+    @Serializable(with = SystemMessageTypeNullableSerializer::class)
+    @JsonNames("systemMessageType", "SystemMessageType")
+    val systemMessageType: SystemMessageType? = null,
 )
+
+fun ChatLastMessageDto.previewText(): String {
+    text?.takeIf { it.isNotBlank() }?.let { return it }
+    if (isSystemMessage) {
+        return systemMessageType?.listPreviewLabel() ?: "Системное сообщение"
+    }
+    return ""
+}
+
+fun SystemMessageType.listPreviewLabel(): String =
+    when (this) {
+        SystemMessageType.BookingRequest -> "Заявка на бронирование"
+        SystemMessageType.BookingConfirmed -> "Бронирование подтверждено"
+        SystemMessageType.BookingDeclined -> "Бронирование отклонено"
+        SystemMessageType.BookingActive -> "Бронирование активно"
+        SystemMessageType.BookingCompleted -> "Бронирование завершено"
+        SystemMessageType.BookingCancelledByRenter -> "Бронирование отменено арендатором"
+        SystemMessageType.BookingCancelledByOwner -> "Бронирование отменено владельцем"
+        SystemMessageType.BookingExpired -> "Время подтверждения истекло"
+        SystemMessageType.PaymentRequest -> "Требуется оплата"
+        SystemMessageType.PaymentReceived -> "Оплата получена"
+        SystemMessageType.BookingPaid -> "Бронирование оплачено"
+        SystemMessageType.BookingPaymentExpired -> "Срок оплаты истёк"
+        SystemMessageType.BookingRefunded -> "Возврат средств"
+        SystemMessageType.BookingStatusChanged -> "Изменение статуса"
+        SystemMessageType.General -> "Уведомление"
+        SystemMessageType.BookingExtensionRequested -> "Запрос на продление бронирования"
+        SystemMessageType.BookingExtensionAccepted -> "Продление бронирования принято"
+        SystemMessageType.BookingExtensionRejected -> "Продление бронирования отклонено"
+        SystemMessageType.BookingExtensionPaid -> "Продление бронирования оплачено"
+    }
 
 @Serializable
 data class MessageSenderDto(
@@ -272,15 +313,25 @@ fun MessageDto.payBookingIdForAction(): String? {
             ?: return null
     when (messageActionBlock?.actionType) {
         ActionTypeEnum.PayBooking,
+        ActionTypeEnum.PayBookingExtension,
         ActionTypeEnum.ConfirmBooking,
         -> return booking
         else -> {}
     }
-    if (systemMessageType == SystemMessageType.PaymentRequest) {
+    if (systemMessageType == SystemMessageType.PaymentRequest ||
+        systemMessageType == SystemMessageType.BookingExtensionAccepted
+    ) {
         return booking
     }
     return null
 }
+
+fun MessageDto.isPayExtensionAction(): Boolean =
+    isSystemMessage &&
+        (
+            messageActionBlock?.actionType == ActionTypeEnum.PayBookingExtension ||
+                systemMessageType == SystemMessageType.BookingExtensionAccepted
+        )
 
 fun MessageDto.contractBookingIdForAction(): String? {
     if (!isSystemMessage) return null

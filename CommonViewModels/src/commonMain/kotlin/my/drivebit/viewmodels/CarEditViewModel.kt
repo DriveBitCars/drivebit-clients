@@ -73,6 +73,7 @@ data class CarEditFormData(
     val seasonalPriceAdjustmentPercent: String = "0",
     val deposit: String = "",
     val availableMileagePerDayKm: String = "",
+    val overMileageCostPerKm: String = "",
     val insurance: String? = null,
     val insuranceTranslate: String? = null,
     val allowedTravelDestinations: List<String> = emptyList(),
@@ -232,6 +233,7 @@ class CarEditViewModelImpl(
                     ?.takeIf { it > 0 }
                     ?.let { NumberFormatter.formatInt(it) } ?: "",
             availableMileagePerDayKm = car.availableMileagePerDayKm?.let { NumberFormatter.formatInt(it) } ?: "",
+            overMileageCostPerKm = car.overMileageCostPerKm?.let { NumberFormatter.formatDouble(it) } ?: "",
             insurance = car.insurance?.trim()?.takeIf { it.isNotEmpty() },
             insuranceTranslate = car.insuranceTranslate?.trim()?.takeIf { it.isNotEmpty() },
             allowedTravelDestinations = car.resolvedAllowedTravelDestinations(),
@@ -390,6 +392,8 @@ class CarEditViewModelImpl(
                         deposit = formData.deposit.takeIf { it.isNotBlank() }?.toIntOrNull(),
                         availableMileagePerDayKm =
                             formData.availableMileagePerDayKm.takeIf { it.isNotBlank() }?.toIntOrNull(),
+                        overMileageCostPerKm =
+                            formData.overMileageCostPerKm.takeIf { it.isNotBlank() }?.toDoubleOrNull(),
                         insurance = formData.insurance?.trim()?.takeIf { it.isNotEmpty() },
                         ParkingAssistances = emptyList(),
                         MultimediaSystemOptions = emptyList(),

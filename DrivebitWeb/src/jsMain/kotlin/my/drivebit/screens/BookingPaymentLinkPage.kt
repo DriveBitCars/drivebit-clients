@@ -98,14 +98,19 @@ fun BookingPaymentLinkPage() {
 
     val origin = window.location.origin.trimEnd('/')
     val checkoutKind =
-        when (getUrlParameter("mode").trim().lowercase()) {
+        when (
+            getUrlParameter("mode").ifBlank { getUrlParameter("type") }.trim().lowercase()
+        ) {
             "prepay", "prepayment" -> BookingCheckoutKind.Prepayment
+            "extension", "pay-extension" -> BookingCheckoutKind.Extension
             else -> BookingCheckoutKind.FullOrBalance
         }
     val funnelKind =
         when (checkoutKind) {
             BookingCheckoutKind.Prepayment -> PaymentFunnelKind.Prepay
-            BookingCheckoutKind.FullOrBalance -> PaymentFunnelKind.Full
+            BookingCheckoutKind.FullOrBalance,
+            BookingCheckoutKind.Extension,
+            -> PaymentFunnelKind.Full
         }
     LaunchedEffect(bookingId, checkoutKind) {
         reachYandexGoalPayClick(

@@ -6,18 +6,25 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import my.drivebit.network.NetworkException
 import my.drivebit.network.services.Booking
 import my.drivebit.network.services.BookingDTO
+import my.drivebit.network.services.BookingStatusGroup
+import my.drivebit.network.services.filterByStatusGroup
 import my.drivebit.utils.safeLaunchWithErrorHandler
 
 interface MyBookingsAsOwnerViewModel {
     val bookings: StateFlow<List<BookingDTO>>
+    val filteredBookings: StateFlow<List<BookingDTO>>
+    val statusGroupFilter: StateFlow<BookingStatusGroup?>
     val isLoading: StateFlow<Boolean>
     val error: StateFlow<String?>
     val actionInProgress: StateFlow<Set<String>>
@@ -27,9 +34,15 @@ interface MyBookingsAsOwnerViewModel {
 
     fun refreshBookings()
 
+    fun setStatusGroupFilter(group: BookingStatusGroup?)
+
     fun confirmBooking(bookingId: String)
 
     fun declineBooking(bookingId: String)
+
+    fun acceptExtension(bookingId: String)
+
+    fun rejectExtension(bookingId: String)
 
     fun signContractAsOwner(bookingId: String)
 }
@@ -40,6 +53,18 @@ class MyBookingsAsOwnerViewModelImpl(
 ) : MyBookingsAsOwnerViewModel {
     private val _bookings = MutableStateFlow<List<BookingDTO>>(emptyList())
     override val bookings: StateFlow<List<BookingDTO>> = _bookings.asStateFlow()
+
+    private val _statusGroupFilter = MutableStateFlow<BookingStatusGroup?>(null)
+    override val statusGroupFilter: StateFlow<BookingStatusGroup?> = _statusGroupFilter.asStateFlow()
+
+    override val filteredBookings: StateFlow<List<BookingDTO>> =
+        combine(_bookings, _statusGroupFilter) { list, group ->
+            list.filterByStatusGroup(group)
+        }.stateIn(
+            scope = coroutineScope,
+            started = SharingStarted.Eagerly,
+            initialValue = emptyList(),
+        )
 
     private val _isLoading = MutableStateFlow(false)
     override val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -52,6 +77,10 @@ class MyBookingsAsOwnerViewModelImpl(
 
     private val _signEffects = MutableSharedFlow<ContractSignEffect>(extraBufferCapacity = 1)
     override val signEffects: SharedFlow<ContractSignEffect> = _signEffects.asSharedFlow()
+
+    override fun setStatusGroupFilter(group: BookingStatusGroup?) {
+        _statusGroupFilter.value = group
+    }
 
     override fun loadBookings() {
         if (_isLoading.value) return
@@ -139,6 +168,66 @@ class MyBookingsAsOwnerViewModelImpl(
                 booking.declineAsOwner(bookingId)
                 val result = booking.getMyAsOwner()
                 _bookings.value = result
+            } finally {
+                _actionInProgress.update { it - bookingId }
+            }
+        }
+    }
+
+    override fun acceptExtension(bookingId: String) {
+        if (bookingId in _actionInProgress.value) return
+
+        coroutineScope.safeLaunchWithErrorHandler(
+            isLoading = { false },
+            setLoading = { },
+            setError = { _error.value = it },
+            errorHandler = { e ->
+                logBookingActionError(
+                    action = "acceptExtension",
+                    bookingId = bookingId,
+                    exception = e,
+                )
+                ErrorHandler.extractErrorMessage(
+                    exception = e,
+                    defaultNetworkError = "Ошибка сети",
+                    defaultGenericError = "Не удалось принять продление",
+                )
+            },
+        ) {
+            _actionInProgress.update { it + bookingId }
+            try {
+                val updated = booking.acceptExtension(bookingId)
+                _bookings.update { list -> list.map { if (it.id == bookingId) updated else it } }
+            } finally {
+                _actionInProgress.update { it - bookingId }
+            }
+        }
+    }
+
+    override fun rejectExtension(bookingId: String) {
+        if (bookingId in _actionInProgress.value) return
+
+        coroutineScope.safeLaunchWithErrorHandler(
+            isLoading = { false },
+            setLoading = { },
+            setError = { _error.value = it },
+            errorHandler = { e ->
+                logBookingActionError(
+                    action = "rejectExtension",
+                    bookingId = bookingId,
+                    exception = e,
+                )
+                ErrorHandler.extractErrorMessage(
+                    exception = e,
+                    defaultNetworkError = "Ошибка сети",
+                    defaultGenericError = "Не удалось отклонить продление",
+                )
+            },
+        ) {
+            _actionInProgress.update { it + bookingId }
+            try {
+                val updated = booking.rejectExtension(bookingId)
+                _bookings.update { list -> list.map { if (it.id == bookingId) updated else it } }
             } finally {
                 _actionInProgress.update { it - bookingId }
             }

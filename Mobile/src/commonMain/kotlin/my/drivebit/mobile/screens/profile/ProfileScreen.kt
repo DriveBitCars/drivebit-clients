@@ -2,14 +2,19 @@ package my.drivebit.mobile.screens.profile
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -30,6 +35,7 @@ import my.drivebit.ui.components.Loader
 import my.drivebit.ui.components.VerificationBadgeRow
 import my.drivebit.ui.theme.DrivebitTheme
 import my.drivebit.utils.mapIso8601ToMonthYearString
+import my.drivebit.viewmodels.OwnerBankCardViewModel
 import my.drivebit.viewmodels.ProfileState
 import my.drivebit.viewmodels.ProfileViewModel
 import my.drivebit.viewmodels.VerificationLabels
@@ -64,6 +70,7 @@ class ProfileScreen : Screen {
             ProfileScreenContent(
                 modifier = Modifier.padding(paddingValues),
                 viewModel = viewModel,
+                ownerBankCardViewModel = koinInject(),
             )
         }
     }
@@ -73,8 +80,14 @@ class ProfileScreen : Screen {
 fun ProfileScreenContent(
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel,
+    ownerBankCardViewModel: OwnerBankCardViewModel? = null,
 ) {
     val state by viewModel.state.collectAsState()
+    val bankCardState = ownerBankCardViewModel?.state?.collectAsState()?.value
+
+    LaunchedEffect(ownerBankCardViewModel) {
+        ownerBankCardViewModel?.load()
+    }
 
     Column(
         modifier =
@@ -166,6 +179,82 @@ fun ProfileScreenContent(
                     )
                 }
 
+                if (bankCardState?.visible == true && ownerBankCardViewModel != null) {
+                    Text(
+                        text = "БАНКОВСКАЯ КАРТА ДЛЯ ВЫПЛАТ",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    when {
+                        bankCardState.isLoading -> CircularProgressIndicator()
+                        bankCardState.isEditing || bankCardState.current == null -> {
+                            OutlinedTextField(
+                                value = bankCardState.cardNumberInput,
+                                onValueChange = ownerBankCardViewModel::updateCardNumber,
+                                label = { Text("Номер карты") },
+                                placeholder = { Text("0000 0000 0000 0000") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                            )
+                            OutlinedTextField(
+                                value = bankCardState.holderFullNameInput,
+                                onValueChange = ownerBankCardViewModel::updateHolderFullName,
+                                label = { Text("Держатель карты") },
+                                placeholder = { Text("IVAN IVANOV") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = ownerBankCardViewModel::save,
+                                    enabled = !bankCardState.isSaving,
+                                ) {
+                                    Text(if (bankCardState.isSaving) "Сохранение..." else "Сохранить")
+                                }
+                                if (bankCardState.current != null) {
+                                    TextButton(onClick = ownerBankCardViewModel::cancelEditing) {
+                                        Text("Отмена")
+                                    }
+                                }
+                            }
+                        }
+                        else -> {
+                            val current = bankCardState.current!!
+                            ProfileInfoRow(
+                                label = "Номер карты",
+                                value = current.maskedCardNumber,
+                                action = "Изменить",
+                                onAction = ownerBankCardViewModel::startEditing,
+                            )
+                            ProfileInfoRow(
+                                label = "Держатель",
+                                value = current.holderFullName,
+                                action = "",
+                            )
+                        }
+                    }
+                    if (bankCardState.history.isNotEmpty()) {
+                        Text(
+                            text = "Ранее указанные карты",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        bankCardState.history.forEach { card ->
+                            Text(
+                                text = "${card.maskedCardNumber} · ${card.holderFullName}",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                    bankCardState.error?.let { err ->
+                        Text(
+                            text = err,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+
                 Text(
                     text = "ОТЗЫВЫ ОТ ХОСТОВ",
                     style = MaterialTheme.typography.labelSmall,
@@ -192,6 +281,7 @@ private fun ProfileInfoRow(
     label: String,
     value: String,
     action: String,
+    onAction: (() -> Unit)? = null,
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -205,11 +295,19 @@ private fun ProfileInfoRow(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
-            text = action,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.primary,
-        )
+        if (action.isNotBlank()) {
+            if (onAction != null) {
+                TextButton(onClick = onAction) {
+                    Text(action)
+                }
+            } else {
+                Text(
+                    text = action,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
     }
 }
 

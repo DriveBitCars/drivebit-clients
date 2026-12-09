@@ -503,6 +503,8 @@ class RentViewModelImpl(
                                 payment.registerBookingPrepayment(bookingId, returnUrl, failUrl)
                             BookingCheckoutKind.FullOrBalance ->
                                 payment.registerBookingPayment(bookingId, returnUrl, failUrl)
+                            BookingCheckoutKind.Extension ->
+                                payment.registerBookingExtensionPayment(bookingId, returnUrl, failUrl)
                         }
                 ) {
                     is PayBookingResult.Redirect ->
@@ -562,8 +564,7 @@ class RentViewModelImpl(
             _state.update { s ->
                 if (s !is RentState.Book) return@update s
                 when {
-                    match == null -> s
-                    match.isTerminalRenterBooking() ->
+                    match == null || match.isTerminalRenterBooking() ->
                         s.copy(
                             pendingPaymentBookingId = null,
                             pendingBookingPaymentUi = null,
@@ -578,8 +579,9 @@ class RentViewModelImpl(
         }
     }
 
-    private fun pendingBookingPaymentUiFromDto(dto: BookingDTO): PendingBookingPaymentUi =
-        when {
+    private fun pendingBookingPaymentUiFromDto(dto: BookingDTO): PendingBookingPaymentUi? {
+        if (dto.isTerminalRenterBooking()) return null
+        return when {
             dto.statusAllowsRenterPayment() ->
                 PendingBookingPaymentUi.ReadyToPay(
                     canPayPrepayment = dto.canPayPrepayment,
@@ -593,6 +595,7 @@ class RentViewModelImpl(
                     dto.statusTranslate?.takeIf { it.isNotBlank() } ?: dto.status,
                 )
         }
+    }
 
     private fun sameInstant(
         a: String,
