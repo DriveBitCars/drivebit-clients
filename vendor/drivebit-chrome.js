@@ -70,13 +70,27 @@
     }
   }
 
+  function heroAddDaysLocal(days) {
+    var d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + days);
+    return d;
+  }
+
+  function heroFormatLocalDisplay(date) {
+    var dd = String(date.getDate()).padStart(2, "0");
+    var mm = String(date.getMonth() + 1).padStart(2, "0");
+    return dd + "." + mm + "." + date.getFullYear();
+  }
+
   function patchHeroDateLabels() {
     qsa(".drivebit-hero-date-label--desktop").forEach(function (el, i) {
       el.textContent = i === 0 ? "Дата от" : "Дата до";
     });
-    qsa(".drivebit-hero-date-value.is-empty").forEach(function (el) {
-      if (/выберите|дд-мм/i.test(el.textContent || "")) el.textContent = "дд-мм-гггг";
-    });
+    var startEmpty = qs("#drivebit-hero-start-display.is-empty");
+    if (startEmpty) startEmpty.textContent = heroFormatLocalDisplay(heroAddDaysLocal(1));
+    var endEmpty = qs("#drivebit-hero-end-display.is-empty");
+    if (endEmpty) endEmpty.textContent = heroFormatLocalDisplay(heroAddDaysLocal(8));
   }
 
   function ensureCarsSectionTitle() {

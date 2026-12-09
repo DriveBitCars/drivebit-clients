@@ -65,8 +65,6 @@ import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 import org.koin.compose.koinInject
 import org.w3c.dom.HTMLSelectElement
-import kotlin.time.Duration.Companion.hours
-
 @Composable
 @Suppress("FunctionName")
 fun CarBook(
@@ -156,7 +154,7 @@ fun CarBook(
             initialStartAt != null && initialEndAt != null -> {
                 // Если стартовая дата = "сегодня" и время уже в прошлом,
                 // бэкенд возвращает conflict: "Дата начала бронирования должна быть позже текущего времени."
-                // Поэтому корректируем startAt на (now + 1h) перед расчетом.
+                // Поэтому поднимаем startAt до следующего целого часа перед расчетом.
                 val tz = TimeZone.currentSystemDefault()
                 val nowInstant = Clock.System.now()
 
@@ -164,14 +162,16 @@ fun CarBook(
                 val startLdt = startInstant.toLocalDateTime(tz)
                 val today = nowInstant.toLocalDateTime(tz).date
 
-                val adjustedStartInstant =
+                val adjustedStartAt =
                     if (startLdt.date == today && startInstant.epochSeconds <= nowInstant.epochSeconds) {
-                        nowInstant + 1.hours
+                        formatStartAt(
+                            startLdt.date.toString(),
+                            "${startLdt.hour.toString().padStart(2, '0')}:${startLdt.minute.toString().padStart(2, '0')}",
+                        )
                     } else {
-                        startInstant
+                        initialStartAt
                     }
-
-                val adjustedStartAt = adjustedStartInstant.toString()
+                val adjustedStartInstant = kotlinx.datetime.Instant.parse(adjustedStartAt)
 
                 val adjustedEndAt =
                     if (adjustedStartInstant != startInstant) {
@@ -345,7 +345,8 @@ fun CarBook(
                 ?: return@LaunchedEffect
         if (next == startDateTimeState.time) return@LaunchedEffect
         startDateTimeViewModel.setTime(next)
-        viewModel.setStartDate(formatStartAt(date, next))
+        val target = formatStartAt(date, next)
+        if (!sameBookingSlot(target, bookState.startDate)) viewModel.setStartDate(target)
     }
 
     LaunchedEffect(endHourOptions, endDateTimeState.date, endDateTimeState.time, bookState.startDate) {
@@ -357,7 +358,8 @@ fun CarBook(
                 ?: return@LaunchedEffect
         if (next == endDateTimeState.time) return@LaunchedEffect
         endDateTimeViewModel.setTime(next)
-        viewModel.setEndDate(formatEndAt(date, next))
+        val target = formatEndAt(date, next)
+        if (!sameBookingSlot(target, bookState.endDate)) viewModel.setEndDate(target)
     }
 
     LaunchedEffect(bookState.startDate) {
@@ -365,20 +367,21 @@ fun CarBook(
             runCatching {
                 val instant = kotlinx.datetime.Instant.parse(iso)
                 val ldt = instant.toLocalDateTime(TimeZone.currentSystemDefault())
-                startDateTimeViewModel.setDate(ldt.date.toString())
-                startDateTimeViewModel.setTime(
-                    "${ldt.hour.toString().padStart(2, '0')}:${ldt.minute.toString().padStart(2, '0')}",
-                )
+                val dateStr = ldt.date.toString()
+                val timeStr =
+                    "${ldt.hour.toString().padStart(2, '0')}:${ldt.minute.toString().padStart(2, '0')}"
+                if (startDateTimeState.date != dateStr) startDateTimeViewModel.setDate(dateStr)
+                if (startDateTimeState.time != timeStr) startDateTimeViewModel.setTime(timeStr)
             }.getOrNull() ?: run {
                 val datePart = iso.take(10)
                 if (datePart.length == 10) {
-                    startDateTimeViewModel.setDate(datePart)
-                    startDateTimeViewModel.setTime("10:00")
+                    if (startDateTimeState.date != datePart) startDateTimeViewModel.setDate(datePart)
+                    if (startDateTimeState.time != "10:00") startDateTimeViewModel.setTime("10:00")
                 }
             }
         } ?: run {
-            startDateTimeViewModel.setDate(null)
-            startDateTimeViewModel.setTime(null)
+            if (startDateTimeState.date != null) startDateTimeViewModel.setDate(null)
+            if (startDateTimeState.time != null) startDateTimeViewModel.setTime(null)
         }
     }
 
@@ -387,20 +390,22 @@ fun CarBook(
             runCatching {
                 val instant = kotlinx.datetime.Instant.parse(iso)
                 val ldt = instant.toLocalDateTime(TimeZone.currentSystemDefault())
-                endDateTimeViewModel.setDate(ldt.date.toString())
-                endDateTimeViewModel.setTime(
-                    "${ldt.hour.toString().padStart(2, '0')}:${ldt.minute.toString().padStart(2, '0')}",
-                )
+                val dateStr = ldt.date.toString()
+                val timeStr =
+                    "${ldt.hour.toString().padStart(2, '0')}:${ldt.minute.toString().padStart(2, '0')}"
+                if (endDateTimeState.date != dateStr) endDateTimeViewModel.setDate(dateStr)
+                if (endDateTimeState.time != timeStr) endDateTimeViewModel.setTime(timeStr)
             }.getOrNull() ?: run {
                 val datePart = iso.take(10)
+                val fallbackTime = startDateTimeState.time ?: "10:00"
                 if (datePart.length == 10) {
-                    endDateTimeViewModel.setDate(datePart)
-                    endDateTimeViewModel.setTime(startDateTimeState.time ?: "10:00")
+                    if (endDateTimeState.date != datePart) endDateTimeViewModel.setDate(datePart)
+                    if (endDateTimeState.time != fallbackTime) endDateTimeViewModel.setTime(fallbackTime)
                 }
             }
         } ?: run {
-            endDateTimeViewModel.setDate(null)
-            endDateTimeViewModel.setTime(null)
+            if (endDateTimeState.date != null) endDateTimeViewModel.setDate(null)
+            if (endDateTimeState.time != null) endDateTimeViewModel.setTime(null)
         }
     }
 
@@ -416,14 +421,14 @@ fun CarBook(
         val d = bookRangeStartState.date
         val t = startDateTimeState.time ?: "10:00"
         val target = if (d != null) formatStartAt(d, t) else null
-        if (target != bookState.startDate) viewModel.setStartDate(target)
+        if (!sameBookingSlot(target, bookState.startDate)) viewModel.setStartDate(target)
     }
 
     LaunchedEffect(bookRangeEndState.date, endDateTimeState.time, startDateTimeState.time) {
         val d = bookRangeEndState.date
         val t = endDateTimeState.time ?: startDateTimeState.time ?: "10:00"
         val target = if (d != null) formatEndAt(d, t) else null
-        if (target != bookState.endDate) viewModel.setEndDate(target)
+        if (!sameBookingSlot(target, bookState.endDate)) viewModel.setEndDate(target)
     }
 
     val openBookRangeCalendar: () -> Unit = {
@@ -848,20 +853,40 @@ private fun formatStartAt(
     date: String,
     time: String,
 ): String {
+    val tz = TimeZone.currentSystemDefault()
     val selectedDate = LocalDate.parse(date.take(10))
-    val today =
-        Clock.System
-            .now()
-            .toLocalDateTime(TimeZone.currentSystemDefault())
-            .date
+    val now = Clock.System.now()
+    val nowLdt = now.toLocalDateTime(tz)
     val localDateTime = localDateTimeFromDateAndTime(date, time)
-    val instant = localDateTime.toInstant(TimeZone.currentSystemDefault())
-    return if (selectedDate == today) {
-        val now = Clock.System.now()
-        if (instant.epochSeconds <= now.epochSeconds) (now + 1.hours).toString() else instant.toString()
-    } else {
-        instant.toString()
+    val instant = localDateTime.toInstant(tz)
+    if (selectedDate != nowLdt.date || instant.epochSeconds > now.epochSeconds) {
+        return instant.toString()
     }
+    // Stable bump: next whole local hour (HH:00), not now+1h with drifting seconds.
+    val nextHour = nowLdt.hour + 1
+    val bumped =
+        if (nextHour <= 23) {
+            LocalDateTime(selectedDate.year, selectedDate.month, selectedDate.day, nextHour, 0, 0, 0)
+        } else {
+            val tomorrow = addDays(selectedDate, 1)
+            LocalDateTime(tomorrow.year, tomorrow.month, tomorrow.day, 0, 0, 0, 0)
+        }
+    return bumped.toInstant(tz).toString()
+}
+
+/** Compare booking Instants by local date + hour + minute to avoid remount loops from second/nano drift. */
+private fun sameBookingSlot(
+    a: String?,
+    b: String?,
+): Boolean {
+    if (a == b) return true
+    if (a.isNullOrEmpty() || b.isNullOrEmpty()) return false
+    return runCatching {
+        val tz = TimeZone.currentSystemDefault()
+        val la = kotlinx.datetime.Instant.parse(a).toLocalDateTime(tz)
+        val lb = kotlinx.datetime.Instant.parse(b).toLocalDateTime(tz)
+        la.date == lb.date && la.hour == lb.hour && la.minute == lb.minute
+    }.getOrDefault(false)
 }
 
 private fun formatEndAt(

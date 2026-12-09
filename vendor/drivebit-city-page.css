@@ -223,11 +223,17 @@ body:has(#drivebit-hero-static) #drivebit-app-header {
     text-overflow: ellipsis;
 }
 
-.drivebit-hero-date-value:not(.is-empty),
-.drivebit-hero-date-value.is-empty {
+.drivebit-hero-date-value:not(.is-empty) {
     font-size: 16px;
     font-weight: 600;
     color: var(--db-gray-main, #152032);
+    text-transform: none;
+}
+
+.drivebit-hero-date-value.is-empty {
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--db-gray-4, #737984);
     text-transform: none;
 }
 
@@ -965,6 +971,12 @@ body:not(:has(#drivebit-hero-static)) .drivebit-filters-static {
         color: var(--db-gray-main, #152032);
         font-size: 14px;
         font-weight: 500;
+    }
+
+    .drivebit-hero-date-value.is-empty {
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--db-gray-4, #737984);
     }
 
     .drivebit-hero-date-value:not(.is-empty) {

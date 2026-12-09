@@ -2,17 +2,22 @@ package my.drivebit.web
 
 import kotlinx.browser.document
 import kotlinx.browser.window
+import kotlinx.datetime.Clock
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import my.drivebit.utils.HomeUrlParts
 import my.drivebit.utils.buildCitySearchPath
 import my.drivebit.utils.buildHomeUrl
+import my.drivebit.utils.formatHeroDateDisplay
+import my.drivebit.utils.heroEmptyEndPlaceholder
+import my.drivebit.utils.heroEmptyStartPlaceholder
 import my.drivebit.utils.parseHomeUrl
 
-fun formatHeroDateDisplay(isoDate: String): String {
-    if (isoDate.isEmpty()) return ""
-    val parts = isoDate.take(10).split("-")
-    if (parts.size != 3) return isoDate
-    return "${parts[2]}.${parts[1]}.${parts[0]}"
-}
+fun formatHeroDateDisplay(isoDate: String): String = my.drivebit.utils.formatHeroDateDisplay(isoDate)
+
+fun heroEmptyPlaceholderToday(clock: Clock = Clock.System): LocalDate =
+    clock.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
 
 fun buildHeroSearchUrl(
     startDate: String?,
@@ -61,17 +66,27 @@ fun updateHeroDateDomDisplays(
     startDate: String?,
     endDate: String?,
 ) {
-    updateHeroDateDisplayElement("drivebit-hero-start-display", startDate)
-    updateHeroDateDisplayElement("drivebit-hero-end-display", endDate)
+    val today = heroEmptyPlaceholderToday()
+    updateHeroDateDisplayElement(
+        elementId = "drivebit-hero-start-display",
+        isoDate = startDate,
+        emptyPlaceholder = heroEmptyStartPlaceholder(today),
+    )
+    updateHeroDateDisplayElement(
+        elementId = "drivebit-hero-end-display",
+        isoDate = endDate,
+        emptyPlaceholder = heroEmptyEndPlaceholder(today),
+    )
 }
 
 private fun updateHeroDateDisplayElement(
     elementId: String,
     isoDate: String?,
+    emptyPlaceholder: String,
 ) {
     val element = document.getElementById(elementId) ?: return
     if (isoDate.isNullOrEmpty()) {
-        element.textContent = "дд-мм-гггг"
+        element.textContent = emptyPlaceholder
         element.classList.add("is-empty")
     } else {
         element.textContent = formatHeroDateDisplay(isoDate)
