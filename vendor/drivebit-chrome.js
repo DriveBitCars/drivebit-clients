@@ -77,10 +77,13 @@
     return d;
   }
 
+  function heroPad2(n) {
+    n = String(n);
+    return n.length < 2 ? "0" + n : n;
+  }
+
   function heroFormatLocalDisplay(date) {
-    var dd = String(date.getDate()).padStart(2, "0");
-    var mm = String(date.getMonth() + 1).padStart(2, "0");
-    return dd + "." + mm + "." + date.getFullYear();
+    return heroPad2(date.getDate()) + "." + heroPad2(date.getMonth() + 1) + "." + date.getFullYear();
   }
 
   function patchHeroDateLabels() {
