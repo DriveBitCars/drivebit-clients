@@ -53,10 +53,13 @@
         return d;
     }
 
+    function pad2(n) {
+        n = String(n);
+        return n.length < 2 ? "0" + n : n;
+    }
+
     function formatLocalDisplay(date) {
-        var dd = String(date.getDate()).padStart(2, "0");
-        var mm = String(date.getMonth() + 1).padStart(2, "0");
-        return dd + "." + mm + "." + date.getFullYear();
+        return pad2(date.getDate()) + "." + pad2(date.getMonth() + 1) + "." + date.getFullYear();
     }
 
     function emptyStartPlaceholder() {

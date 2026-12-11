@@ -6,7 +6,7 @@ import org.jetbrains.compose.web.dom.Div
 private const val SKELETON_CARD_COUNT = 9
 
 @Composable
-fun CarsGridSkeleton() {
+fun CarsGridSkeleton(cardCount: Int = SKELETON_CARD_COUNT) {
     Div({
         classes("drivebit-cars-grid-static", "drivebit-cars-grid-compose")
         attr("role", "status")
@@ -16,7 +16,7 @@ fun CarsGridSkeleton() {
         Div({
             classes("drivebit-cars-grid-static__grid")
         }) {
-            repeat(SKELETON_CARD_COUNT) {
+            repeat(cardCount.coerceAtLeast(1)) {
                 Div({
                     classes("drivebit-cars-grid-static__card")
                     attr("aria-hidden", "true")

@@ -51,6 +51,25 @@ interface Car {
 
     suspend fun getCar(id: String): CarDetailResponse
 
+    suspend fun getSimilarCars(
+        carId: String,
+        page: Int = 1,
+        pageSize: Int = 10,
+        bookingStart: String? = null,
+        bookingEnd: String? = null,
+        brandId: Int? = null,
+        modelId: Int? = null,
+        yearMin: Int? = null,
+        yearMax: Int? = null,
+    ): CarDTOPagedResult =
+        CarDTOPagedResult(
+            items = emptyList(),
+            page = page,
+            pageSize = pageSize,
+            totalCount = 0,
+            totalPages = 0,
+        )
+
     suspend fun createCar(request: CarCreateRequest): CarResponse
 
     suspend fun createOrUpdateCar(
@@ -624,6 +643,38 @@ class CarImpl(
         val response = httpClient.get(url)
         val result: CarDetailResponse = response.parseResponse()
         return sanitizeCarDetail(result)
+    }
+
+    override suspend fun getSimilarCars(
+        carId: String,
+        page: Int,
+        pageSize: Int,
+        bookingStart: String?,
+        bookingEnd: String?,
+        brandId: Int?,
+        modelId: Int?,
+        yearMin: Int?,
+        yearMax: Int?,
+    ): CarDTOPagedResult {
+        if (carId.isBlank()) {
+            throw IllegalArgumentException("Car ID cannot be empty")
+        }
+        val url = "${DEFAULT_BASE_URL}Car/$carId/similar"
+        val response =
+            httpClient.get(url) {
+                parameter("page", page)
+                parameter("pageSize", pageSize)
+                if (!bookingStart.isNullOrBlank() && !bookingEnd.isNullOrBlank()) {
+                    parameter("BookingStart", bookingStart)
+                    parameter("BookingEnd", bookingEnd)
+                }
+                brandId?.let { parameter("BrandId", it) }
+                modelId?.let { parameter("ModelId", it) }
+                yearMin?.let { parameter("YearMin", it) }
+                yearMax?.let { parameter("YearMax", it) }
+            }
+        val result: CarDTOPagedResult = response.parseResponse()
+        return result.copy(items = sanitizeCarItems(result.items))
     }
 
     override suspend fun createCar(request: CarCreateRequest): CarResponse {
