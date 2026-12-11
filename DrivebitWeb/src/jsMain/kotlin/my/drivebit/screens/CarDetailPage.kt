@@ -1,6 +1,7 @@
 package my.drivebit.screens
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -21,7 +22,9 @@ import my.drivebit.components.CarTitleSection
 import my.drivebit.components.Column
 import my.drivebit.components.Loader
 import my.drivebit.components.ResponsiveContainer
+import my.drivebit.components.SimilarCarsSection
 import my.drivebit.components.TextError
+import my.drivebit.network.services.CarItem
 import my.drivebit.utils.END_AT
 import my.drivebit.utils.START_AT
 import my.drivebit.utils.getUrlParameter
@@ -29,6 +32,7 @@ import my.drivebit.viewmodels.CarDetailState
 import my.drivebit.viewmodels.CarDetailViewModel
 import my.drivebit.viewmodels.CarOwnerUi
 import my.drivebit.viewmodels.CarReviewUi
+import my.drivebit.viewmodels.RentState
 import my.drivebit.viewmodels.RentViewModel
 import my.drivebit.viewmodels.VerificationLabels
 import org.jetbrains.compose.web.css.AlignItems
@@ -105,7 +109,15 @@ fun CarDetailPage() {
                         reviewsTotalCount = currentState.reviewsTotalCount,
                         reviewsLoading = currentState.reviewsLoading,
                         reviewsError = currentState.reviewsError,
+                        similarCars = currentState.similarCars,
+                        similarCarsLoading = currentState.similarCarsLoading,
+                        similarCarsLoadingMore = currentState.similarCarsLoadingMore,
+                        similarCarsHasMore = currentState.similarCarsHasMore,
                         onLoadReviewsPage = { viewModel.loadReviewsPage(it) },
+                        onBookingDatesChanged = { start, end ->
+                            viewModel.loadSimilarCars(start, end)
+                        },
+                        onLoadMoreSimilarCars = { viewModel.loadMoreSimilarCars() },
                         koinScope = koinScope,
                     )
                 }
@@ -127,13 +139,27 @@ private fun CarDetailContent(
     reviewsTotalCount: Int,
     reviewsLoading: Boolean,
     reviewsError: String?,
+    similarCars: List<CarItem>,
+    similarCarsLoading: Boolean,
+    similarCarsLoadingMore: Boolean,
+    similarCarsHasMore: Boolean,
     onLoadReviewsPage: (Int) -> Unit,
+    onBookingDatesChanged: (startAt: String?, endAt: String?) -> Unit,
+    onLoadMoreSimilarCars: () -> Unit,
     koinScope: org.koin.core.scope.Scope,
 ) {
     val rentViewModel =
         remember(car.id) {
             koinScope.get<RentViewModel>(parameters = { parametersOf(car.id) })
         }
+    val rentState by rentViewModel.state.collectAsState()
+    val bookState = rentState as? RentState.Book
+    val selectedStart = bookState?.startDate
+    val selectedEnd = bookState?.endDate
+
+    LaunchedEffect(car.id, selectedStart, selectedEnd) {
+        onBookingDatesChanged(selectedStart, selectedEnd)
+    }
 
     Column(
         gap = 24.px,
@@ -199,6 +225,16 @@ private fun CarDetailContent(
             CarDetailAddress(car.resolvedAddressDisplay())
             CarLocationMap(car = car)
         }
+
+        SimilarCarsSection(
+            cars = similarCars,
+            loading = similarCarsLoading,
+            loadingMore = similarCarsLoadingMore,
+            hasMore = similarCarsHasMore,
+            startDate = selectedStart?.take(10),
+            endDate = selectedEnd?.take(10),
+            onLoadMore = onLoadMoreSimilarCars,
+        )
     }
 }
 

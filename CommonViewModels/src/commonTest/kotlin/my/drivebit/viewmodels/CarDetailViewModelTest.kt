@@ -13,6 +13,9 @@ import my.drivebit.network.services.CarAddress
 import my.drivebit.network.services.CarAvailability
 import my.drivebit.network.services.CarAvailabilityBlock
 import my.drivebit.network.services.CarDetailResponse
+import my.drivebit.network.services.CarDTOPagedResult
+import my.drivebit.network.services.CarGeneral
+import my.drivebit.network.services.CarItem
 import my.drivebit.network.services.CarPhotoItem
 import my.drivebit.network.services.CreateReviewRequest
 import my.drivebit.network.services.CreatedReviewDTO
@@ -24,12 +27,18 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class MockCarServiceForDetail : Car {
     var shouldThrowError = false
     var shouldThrowNetworkException = false
     var errorMessage = "Network error"
     var networkExceptionStatusCode: HttpStatusCode = HttpStatusCode.InternalServerError
+    var similarCars: List<CarItem> = emptyList()
+    var similarCarsShouldFail = false
+    var lastSimilarBookingStart: String? = null
+    var lastSimilarBookingEnd: String? = null
+    var similarCarsCallCount = 0
 
     var carResponse: CarDetailResponse =
         CarDetailResponse(
@@ -167,6 +176,32 @@ class MockCarServiceForDetail : Car {
             throw Exception(errorMessage)
         }
         return carResponse.copy(id = id)
+    }
+
+    override suspend fun getSimilarCars(
+        carId: String,
+        page: Int,
+        pageSize: Int,
+        bookingStart: String?,
+        bookingEnd: String?,
+        brandId: Int?,
+        modelId: Int?,
+        yearMin: Int?,
+        yearMax: Int?,
+    ): CarDTOPagedResult {
+        similarCarsCallCount += 1
+        lastSimilarBookingStart = bookingStart
+        lastSimilarBookingEnd = bookingEnd
+        if (similarCarsShouldFail) {
+            throw Exception("similar failed")
+        }
+        return CarDTOPagedResult(
+            items = similarCars,
+            page = page,
+            pageSize = pageSize,
+            totalCount = similarCars.size,
+            totalPages = if (similarCars.isEmpty()) 0 else 1,
+        )
     }
 
     override suspend fun createCar(
@@ -649,5 +684,145 @@ class CarDetailViewModelTest {
             val state = viewModel.state.value
             assertIs<CarDetailState.Success>(state)
             assertEquals(2, state.reviewsPage)
+        }
+
+    @Test
+    fun `should load similar cars after car detail success`() =
+        runTest(StandardTestDispatcher()) {
+            val testScope = CoroutineScope(SupervisorJob() + coroutineContext)
+            val mockCarService =
+                MockCarServiceForDetail().apply {
+                    similarCars =
+                        listOf(
+                            CarItem(
+                                id = "similar-1",
+                                general =
+                                    CarGeneral(
+                                        brandName = "Toyota",
+                                        modelName = "Camry",
+                                        year = 2020,
+                                        seats = 5,
+                                        mileage = 10000,
+                                        address = CarAddress(),
+                                    ),
+                            ),
+                        )
+                }
+            val viewModel =
+                CarDetailViewModelImpl(
+                    carService = mockCarService,
+                    photoService = MockPhotoServiceForDetail(),
+                    carAvailability = MockCarAvailabilityForDetail(),
+                    reviewService = MockReviewForDetail(),
+                    carId = mockCarService.carResponse.id,
+                    coroutineScope = testScope,
+                )
+
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertIs<CarDetailState.Success>(state)
+            assertEquals(1, state.similarCars.size)
+            assertEquals("similar-1", state.similarCars[0].id)
+            assertEquals(false, state.similarCarsLoading)
+        }
+
+    @Test
+    fun `similar cars failure should not break car detail`() =
+        runTest(StandardTestDispatcher()) {
+            val testScope = CoroutineScope(SupervisorJob() + coroutineContext)
+            val mockCarService =
+                MockCarServiceForDetail().apply {
+                    similarCarsShouldFail = true
+                }
+            val viewModel =
+                CarDetailViewModelImpl(
+                    carService = mockCarService,
+                    photoService = MockPhotoServiceForDetail(),
+                    carAvailability = MockCarAvailabilityForDetail(),
+                    reviewService = MockReviewForDetail(),
+                    carId = mockCarService.carResponse.id,
+                    coroutineScope = testScope,
+                )
+
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertIs<CarDetailState.Success>(state)
+            assertTrue(state.similarCars.isEmpty())
+            assertEquals(false, state.similarCarsLoading)
+        }
+
+    @Test
+    fun `loadSimilarCars should pass booking window when both dates set`() =
+        runTest(StandardTestDispatcher()) {
+            val testScope = CoroutineScope(SupervisorJob() + coroutineContext)
+            val mockCarService = MockCarServiceForDetail()
+            val viewModel =
+                CarDetailViewModelImpl(
+                    carService = mockCarService,
+                    photoService = MockPhotoServiceForDetail(),
+                    carAvailability = MockCarAvailabilityForDetail(),
+                    reviewService = MockReviewForDetail(),
+                    carId = mockCarService.carResponse.id,
+                    coroutineScope = testScope,
+                )
+
+            advanceUntilIdle()
+
+            viewModel.loadSimilarCars(
+                bookingStart = "2026-12-20T10:00:00Z",
+                bookingEnd = "2026-12-25T10:00:00Z",
+            )
+            advanceUntilIdle()
+
+            assertEquals("2026-12-20T10:00:00Z", mockCarService.lastSimilarBookingStart)
+            assertEquals("2026-12-25T10:00:00Z", mockCarService.lastSimilarBookingEnd)
+        }
+
+    @Test
+    fun `loadSimilarCars should use cache for same booking window`() =
+        runTest(StandardTestDispatcher()) {
+            val testScope = CoroutineScope(SupervisorJob() + coroutineContext)
+            val mockCarService =
+                MockCarServiceForDetail().apply {
+                    similarCars =
+                        listOf(
+                            CarItem(
+                                id = "similar-1",
+                                general =
+                                    CarGeneral(
+                                        brandName = "Toyota",
+                                        modelName = "Camry",
+                                        year = 2020,
+                                        seats = 5,
+                                        mileage = 10000,
+                                        address = CarAddress(),
+                                    ),
+                            ),
+                        )
+                }
+            val viewModel =
+                CarDetailViewModelImpl(
+                    carService = mockCarService,
+                    photoService = MockPhotoServiceForDetail(),
+                    carAvailability = MockCarAvailabilityForDetail(),
+                    reviewService = MockReviewForDetail(),
+                    carId = mockCarService.carResponse.id,
+                    coroutineScope = testScope,
+                )
+
+            advanceUntilIdle()
+            val afterInit = mockCarService.similarCarsCallCount
+
+            viewModel.loadSimilarCars("2026-12-20T10:00:00Z", "2026-12-25T10:00:00Z")
+            advanceUntilIdle()
+            viewModel.loadSimilarCars("2026-12-20T10:00:00Z", "2026-12-25T10:00:00Z")
+            advanceUntilIdle()
+
+            assertEquals(afterInit + 1, mockCarService.similarCarsCallCount)
+            val state = viewModel.state.value
+            assertIs<CarDetailState.Success>(state)
+            assertEquals(1, state.similarCars.size)
         }
 }

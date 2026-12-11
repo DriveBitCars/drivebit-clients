@@ -203,6 +203,92 @@ body.drivebit-split-app-shell:has(.db-car-detail) #root,
     cursor: default;
 }
 
+/* Similar cars — desktop carousel, same column counts as catalog grid */
+.db-similar-cars__viewport {
+    position: relative;
+    width: 100%;
+}
+
+.db-similar-cars__track {
+    display: flex;
+    gap: 24px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    width: 100%;
+}
+
+.db-similar-cars__track::-webkit-scrollbar {
+    display: none;
+}
+
+.db-similar-cars__slide {
+    flex: 0 0 calc((100% - 48px) / 3);
+    min-width: 0;
+    scroll-snap-align: start;
+}
+
+.db-similar-cars__track[data-visible-count="2"] .db-similar-cars__slide {
+    flex-basis: calc((100% - 24px) / 2);
+}
+
+.db-similar-cars__arrow {
+    padding: 0;
+}
+
+@keyframes drivebit-skeleton-shimmer {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+.db-similar-cars .drivebit-cars-grid-static {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+}
+
+.db-similar-cars__skeleton-card .drivebit-cars-grid-static__image,
+.db-similar-cars__skeleton-card .drivebit-cars-grid-static__line {
+    background: linear-gradient(90deg, #e8e8ee 0%, #f4f4f8 50%, #e8e8ee 100%);
+    background-size: 200% 100%;
+    animation: drivebit-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.db-similar-cars__skeleton-card .drivebit-cars-grid-static__image {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 24px;
+}
+
+.db-similar-cars__skeleton-card .drivebit-cars-grid-static__line {
+    height: 18px;
+    margin-top: 12px;
+    border-radius: 8px;
+}
+
+.db-similar-cars__skeleton-card .drivebit-cars-grid-static__line--title {
+    width: 72%;
+    height: 20px;
+}
+
+.db-similar-cars__skeleton-card .drivebit-cars-grid-static__line--price {
+    width: 42%;
+    height: 16px;
+    margin-top: 8px;
+}
+
+@media (max-width: 1100px) {
+    .db-similar-cars__slide {
+        flex-basis: calc((100% - 24px) / 2);
+    }
+}
+
 @media (max-width: 768px) {
     .db-car-detail {
         padding: 8px 16px 32px;
