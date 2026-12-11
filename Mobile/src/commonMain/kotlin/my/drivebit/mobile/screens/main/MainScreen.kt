@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import cafe.adriel.voyager.core.screen.Screen
@@ -20,6 +21,7 @@ import my.drivebit.auth.screens.auth.LoginScreen
 import my.drivebit.mobile.screens.main.tabs.InboxTab
 import my.drivebit.mobile.screens.main.tabs.SearchTab
 import my.drivebit.mobile.screens.main.tabs.TripsTab
+import my.drivebit.network.AuthSessionEvents
 import my.drivebit.splash.LoaderScreen
 import my.drivebit.splash.SplashState
 import my.drivebit.splash.SplashViewModel
@@ -30,10 +32,17 @@ class MainScreen : Screen {
     @Composable
     override fun Content() {
         DrivebitTheme {
+            val navigator = LocalNavigator.currentOrThrow
             val navigateToLoginScreenViewModel: NavigateToLoginScreenViewModel = koinScreenModel()
             when (navigateToLoginScreenViewModel.state) {
                 Idle -> {}
-                NavigateToLoginScreen -> LocalNavigator.currentOrThrow.push(LoginScreen())
+                NavigateToLoginScreen -> navigator.push(LoginScreen())
+            }
+
+            LaunchedEffect(Unit) {
+                AuthSessionEvents.sessionExpired.collect {
+                    navigator.push(LoginScreen())
+                }
             }
 
             val splashViewModel: SplashViewModel = koinScreenModel()

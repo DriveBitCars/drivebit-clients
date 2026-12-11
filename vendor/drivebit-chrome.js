@@ -151,6 +151,23 @@
     return !!authToken();
   }
 
+  function isAuthRequiredPath(pathname) {
+    var p = pathname || "";
+    return (
+      /^\/(profile|chats?|account|documents|my-bookings|my-deals|my-cars|owner|payments?)(?:\/|$)/i.test(p) ||
+      /inspection|contract|booking-payment/i.test(p)
+    );
+  }
+
+  function redirectToLoginIfSessionExpired() {
+    if (isLoggedIn()) return;
+    if (!isAuthRequiredPath(window.location.pathname || "")) return;
+    if (/^\/login/i.test(window.location.pathname || "")) return;
+    var returnTo = (window.location.pathname || "/") + (window.location.search || "");
+    window.location.href =
+      "/login-by-phone?redirect=" + encodeURIComponent(returnTo);
+  }
+
   function cachedFirstName() {
     try {
       return (localStorage.getItem("db_user_first_name") || "").trim();
@@ -1137,6 +1154,11 @@
       reorderHeroFilters();
     });
     window.addEventListener("popstate", syncChatsBodyClasses);
+    window.addEventListener("drivebit-auth-changed", function () {
+      syncAuthChrome();
+      syncSearchFab();
+      redirectToLoginIfSessionExpired();
+    });
     setTimeout(swapLogo, 500);
     setTimeout(ensureStaticBurger, 300);
     setTimeout(ensureStaticBurger, 1200);

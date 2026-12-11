@@ -49,4 +49,52 @@ class ErrorHandlerTest {
             )
         assertEquals("Сделка уже подтверждена", message)
     }
+
+    @Test
+    fun `extractErrorMessage uses session fallback for blank 401`() {
+        val message =
+            ErrorHandler.extractErrorMessage(
+                NetworkException(HttpStatusCode.Unauthorized, ""),
+            )
+        assertEquals(ErrorHandler.SESSION_EXPIRED_MESSAGE, message)
+    }
+
+    @Test
+    fun `extractErrorMessage maps Unauthorized text on 401 to session message`() {
+        val message =
+            ErrorHandler.extractErrorMessage(
+                NetworkException(HttpStatusCode.Unauthorized, "Unauthorized"),
+            )
+        assertEquals(ErrorHandler.SESSION_EXPIRED_MESSAGE, message)
+    }
+
+    @Test
+    fun `extractErrorMessage uses forbidden fallback for blank 403`() {
+        val message =
+            ErrorHandler.extractErrorMessage(
+                NetworkException(HttpStatusCode.Forbidden, ""),
+            )
+        assertEquals(ErrorHandler.FORBIDDEN_MESSAGE, message)
+    }
+
+    @Test
+    fun `extractErrorMessage uses server unavailable for blank 502`() {
+        val message =
+            ErrorHandler.extractErrorMessage(
+                NetworkException(HttpStatusCode.BadGateway, ""),
+            )
+        assertEquals(ErrorHandler.SERVER_UNAVAILABLE_MESSAGE, message)
+    }
+
+    @Test
+    fun `isUnauthorized detects only 401`() {
+        assertEquals(
+            true,
+            ErrorHandler.isUnauthorized(NetworkException(HttpStatusCode.Unauthorized, "")),
+        )
+        assertEquals(
+            false,
+            ErrorHandler.isUnauthorized(NetworkException(HttpStatusCode.Forbidden, "")),
+        )
+    }
 }
