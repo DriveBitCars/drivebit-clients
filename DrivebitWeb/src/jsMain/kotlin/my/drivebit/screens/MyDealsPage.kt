@@ -17,6 +17,7 @@ import my.drivebit.components.HorizontalScrollRow
 import my.drivebit.components.Loader
 import my.drivebit.components.PageHeader
 import my.drivebit.components.Row
+import my.drivebit.components.bookingActionRowStyle
 import my.drivebit.components.TextError
 import my.drivebit.components.TextSmallBodyGray
 import my.drivebit.components.TextSmartHeader
@@ -30,6 +31,7 @@ import my.drivebit.network.services.InspectionActType
 import my.drivebit.network.services.canShowSignContractAsOwner
 import my.drivebit.network.services.inspectionActPagePath
 import my.drivebit.network.services.inspectionActTitle
+import my.drivebit.network.services.ownerRenterPaymentSummaryLines
 import my.drivebit.network.services.pendingExtensionAmountRub
 import my.drivebit.network.services.statusAllowsContractDownload
 import my.drivebit.network.services.visibleInspectionActTypes
@@ -354,9 +356,24 @@ private fun DealItemCard(
             }
         }
 
+        Column(gap = 8.px) {
+            TextSmallBodyGray("ОПЛАТА")
+            booking.ownerRenterPaymentSummaryLines().forEach { line ->
+                Span({
+                    style {
+                        fontSize(14.px)
+                        color(CSSColors.Black)
+                    }
+                }) {
+                    Text(line)
+                }
+            }
+        }
+
         if (canDownloadContract || canSignContract) {
             Row(
                 gap = 8.px,
+                flexWrap = if (bookingActionRowStyle().wraps) FlexWrap.Wrap else FlexWrap.Nowrap,
                 modifier = { width(100.percent) },
             ) {
                 if (canDownloadContract) {
@@ -402,6 +419,7 @@ private fun DealItemCard(
         if (canShowInspectionActs) {
             Row(
                 gap = 8.px,
+                flexWrap = if (bookingActionRowStyle().wraps) FlexWrap.Wrap else FlexWrap.Nowrap,
                 modifier = { width(100.percent) },
             ) {
                 visibleInspectionActs.forEach { type ->
@@ -448,7 +466,11 @@ private fun DealItemCard(
         }
 
         if ((booking.canAcceptExtension || booking.canRejectExtension) && !isActionInProgress) {
-            Row(gap = 8.px, modifier = { width(100.percent) }) {
+            Row(
+                gap = 8.px,
+                flexWrap = if (bookingActionRowStyle().wraps) FlexWrap.Wrap else FlexWrap.Nowrap,
+                modifier = { width(100.percent) },
+            ) {
                 if (booking.canAcceptExtension) {
                     Button({
                         style {
@@ -489,6 +511,7 @@ private fun DealItemCard(
         Row(
             justifyContent = JustifyContent.SpaceBetween,
             alignItems = AlignItems.Center,
+            flexWrap = if (bookingActionRowStyle().wraps) FlexWrap.Wrap else FlexWrap.Nowrap,
             modifier = { width(100.percent) },
         ) {
             Span({
@@ -500,7 +523,10 @@ private fun DealItemCard(
                 Text(relativeTime)
             }
             if (canConfirmOrDecline && !isActionInProgress) {
-                Row(gap = 8.px) {
+                Row(
+                    gap = 8.px,
+                    flexWrap = if (bookingActionRowStyle().wraps) FlexWrap.Wrap else FlexWrap.Nowrap,
+                ) {
                     Button({
                         style {
                             padding(8.px, 16.px)

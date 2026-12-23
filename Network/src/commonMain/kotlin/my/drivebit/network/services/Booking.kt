@@ -111,6 +111,7 @@ data class BookingDTO(
     @JsonNames("remainingRentalAmount", "remaining_rental_amount") val remainingRentalAmount: Double = 0.0,
     @JsonNames("balanceDueAmount", "balance_due_amount") val balanceDueAmount: Double = 0.0,
     @JsonNames("prepaymentPaidAt", "prepayment_paid_at") val prepaymentPaidAt: String? = null,
+    @JsonNames("paidAt", "paid_at") val paidAt: String? = null,
     @JsonNames("prepaymentAvailable", "prepayment_available") val prepaymentAvailable: Boolean = false,
     @JsonNames("canPayPrepayment", "can_pay_prepayment") val canPayPrepayment: Boolean = false,
     @JsonNames("canPayFullAmount", "can_pay_full_amount") val canPayFullAmount: Boolean = false,
@@ -180,6 +181,41 @@ fun BookingDTO.renterFullOrBalancePaymentLabel(): String =
 fun BookingDTO.prepaymentAmountRub(): Int = prepaymentAmount.roundToRubles()
 
 fun BookingDTO.prepaymentButtonLabel(): String = "Предоплата (${prepaymentAmountRub()} ₽)"
+
+fun BookingDTO.bookingTotalWithDepositRub(): Int {
+    val amount =
+        if (totalAmountWithDeposit > 0) {
+            totalAmountWithDeposit
+        } else {
+            totalAmount + deposit
+        }
+    return amount.roundToRubles()
+}
+
+fun BookingDTO.renterPaidAmountRub(): Int =
+    when {
+        paidAt != null || statusIndicatesFullRenterPayment() -> bookingTotalWithDepositRub()
+        prepaymentPaidAt != null -> prepaymentAmountRub()
+        else -> 0
+    }
+
+fun BookingDTO.ownerRenterPaymentSummaryLines(): List<String> {
+    val paid = renterPaidAmountRub()
+    val unpaid = (bookingTotalWithDepositRub() - paid).coerceAtLeast(0)
+    return buildList {
+        if (paid > 0) {
+            add("Арендатор оплатил $paid руб.")
+        }
+        if (unpaid > 0) {
+            add("Не оплачено $unpaid руб.")
+        }
+    }
+}
+
+private fun BookingDTO.statusIndicatesFullRenterPayment(): Boolean =
+    status.equals("Paid", ignoreCase = true) ||
+        status.equals("Active", ignoreCase = true) ||
+        status.equals("Completed", ignoreCase = true)
 
 private fun Double.roundToRubles(): Int = kotlin.math.round(this).toInt()
 

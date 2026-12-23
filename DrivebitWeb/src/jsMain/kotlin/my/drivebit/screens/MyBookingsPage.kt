@@ -18,6 +18,7 @@ import my.drivebit.components.FormSection
 import my.drivebit.components.Loader
 import my.drivebit.components.PageHeader
 import my.drivebit.components.Row
+import my.drivebit.components.bookingActionRowStyle
 import my.drivebit.components.TextError
 import my.drivebit.components.TextSmallBodyGray
 import my.drivebit.components.TextSmartHeader
@@ -375,7 +376,11 @@ private fun BookingItemCard(
                     occupancyIntervals = extensionOccupancyIntervals,
                     onIsoChanged = { iso -> onExtensionNewEndAtChange(iso.orEmpty()) },
                 )
-                Row(gap = 8.px) {
+                Row(
+                    gap = 8.px,
+                    flexWrap = if (bookingActionRowStyle().wraps) FlexWrap.Wrap else FlexWrap.Nowrap,
+                    modifier = { width(100.percent) },
+                ) {
                     val canSubmit =
                         !isActionInProgress &&
                             !extensionOccupancyLoading &&
@@ -421,6 +426,7 @@ private fun BookingItemCard(
             Row(
                 justifyContent = JustifyContent.FlexStart,
                 gap = 8.px,
+                flexWrap = if (bookingActionRowStyle().wraps) FlexWrap.Wrap else FlexWrap.Nowrap,
                 modifier = { width(100.percent) },
             ) {
                 if (booking.canRequestExtension && !isExtensionDraft) {
@@ -552,6 +558,7 @@ private fun BookingItemCard(
             Row(
                 justifyContent = JustifyContent.FlexStart,
                 gap = 8.px,
+                flexWrap = if (bookingActionRowStyle().wraps) FlexWrap.Wrap else FlexWrap.Nowrap,
                 modifier = { width(100.percent) },
             ) {
                 visibleInspectionActs.forEach { type ->

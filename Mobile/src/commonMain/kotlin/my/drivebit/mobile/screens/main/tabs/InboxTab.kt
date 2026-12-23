@@ -37,6 +37,7 @@ import my.drivebit.network.services.BookingStatusGroup
 import my.drivebit.network.services.InspectionActType
 import my.drivebit.network.services.canShowSignContractAsOwner
 import my.drivebit.network.services.inspectionActTitle
+import my.drivebit.network.services.ownerRenterPaymentSummaryLines
 import my.drivebit.network.services.pendingExtensionAmountRub
 import my.drivebit.network.services.visibleInspectionActTypes
 import my.drivebit.ui.components.VerificationBadgeRow
@@ -234,11 +235,13 @@ internal fun DealItemCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
-                text = "${booking.totalAmount.toInt()} ₽",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            booking.ownerRenterPaymentSummaryLines().forEach { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
             Text(
                 text = booking.statusTranslate?.takeIf { it.isNotBlank() } ?: booking.status,
                 style = MaterialTheme.typography.labelMedium,
