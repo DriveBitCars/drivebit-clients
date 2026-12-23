@@ -4,6 +4,7 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -97,20 +98,23 @@ class MyBookingsAsOwnerViewModelTest {
                     ownerBookings = listOf(initial),
                     signResult = signed,
                 )
-            val testScope = CoroutineScope(SupervisorJob() + coroutineContext)
+            val testScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
             val viewModel = MyBookingsAsOwnerViewModelImpl(fakeBooking, testScope)
+            try {
+                viewModel.loadBookings()
+                advanceUntilIdle()
+                viewModel.signContractAsOwner(bookingId)
+                advanceUntilIdle()
 
-            viewModel.loadBookings()
-            advanceUntilIdle()
-            viewModel.signContractAsOwner(bookingId)
-            advanceUntilIdle()
-
-            assertNull(viewModel.error.value)
-            assertEquals(1, fakeBooking.refreshCalls)
-            val updatedBooking = viewModel.bookings.value.single()
-            assertTrue(updatedBooking.contractSignedByOwner)
-            assertFalse(updatedBooking.canSignContractAsOwner)
-            assertEquals("ContractSignedByOwner", updatedBooking.status)
+                assertNull(viewModel.error.value)
+                assertEquals(1, fakeBooking.refreshCalls)
+                val updatedBooking = viewModel.bookings.value.single()
+                assertTrue(updatedBooking.contractSignedByOwner)
+                assertFalse(updatedBooking.canSignContractAsOwner)
+                assertEquals("ContractSignedByOwner", updatedBooking.status)
+            } finally {
+                testScope.cancel()
+            }
         }
 
     @Test
@@ -124,22 +128,25 @@ class MyBookingsAsOwnerViewModelTest {
                     ownerBookings = listOf(initial),
                     signResult = signed,
                 )
-            val testScope = CoroutineScope(SupervisorJob() + coroutineContext)
+            val testScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
             val viewModel = MyBookingsAsOwnerViewModelImpl(fakeBooking, testScope)
             var effect: ContractSignEffect? = null
             val collectJob =
                 launch {
                     effect = viewModel.signEffects.first()
                 }
+            try {
+                viewModel.loadBookings()
+                advanceUntilIdle()
+                viewModel.signContractAsOwner(bookingId)
+                advanceUntilIdle()
+                collectJob.join()
 
-            viewModel.loadBookings()
-            advanceUntilIdle()
-            viewModel.signContractAsOwner(bookingId)
-            advanceUntilIdle()
-            collectJob.join()
-
-            val ok = assertIs<ContractSignEffect.Ok>(effect)
-            assertEquals(bookingId, ok.bookingId)
+                val ok = assertIs<ContractSignEffect.Ok>(effect)
+                assertEquals(bookingId, ok.bookingId)
+            } finally {
+                testScope.cancel()
+            }
         }
 
     @Test
@@ -150,18 +157,21 @@ class MyBookingsAsOwnerViewModelTest {
                 MyBookingsFakeBooking(
                     ownerBookings = listOf(sampleBooking(bookingId)),
                 )
-            val testScope = CoroutineScope(SupervisorJob() + coroutineContext)
+            val testScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
             val viewModel = MyBookingsAsOwnerViewModelImpl(fakeBooking, testScope)
+            try {
+                viewModel.loadBookings()
+                advanceUntilIdle()
+                viewModel.confirmBooking(bookingId)
+                advanceUntilIdle()
 
-            viewModel.loadBookings()
-            advanceUntilIdle()
-            viewModel.confirmBooking(bookingId)
-            advanceUntilIdle()
-
-            assertEquals(
-                "Подтвердить сделку нельзя: загрузите документы в профиле и дождитесь их проверки.",
-                viewModel.error.value,
-            )
+                assertEquals(
+                    "Подтвердить сделку нельзя: загрузите документы в профиле и дождитесь их проверки.",
+                    viewModel.error.value,
+                )
+            } finally {
+                testScope.cancel()
+            }
         }
 
     @Test
@@ -177,21 +187,27 @@ class MyBookingsAsOwnerViewModelTest {
                             sampleBooking("cancel-1").copy(status = "DeclinedByOwner"),
                         ),
                 )
-            val testScope = CoroutineScope(SupervisorJob() + coroutineContext)
+            val testScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
             val viewModel = MyBookingsAsOwnerViewModelImpl(fakeBooking, testScope)
+            try {
+                viewModel.loadBookings()
+                advanceUntilIdle()
 
-            viewModel.loadBookings()
-            advanceUntilIdle()
+                assertEquals(4, viewModel.filteredBookings.value.size)
 
-            assertEquals(4, viewModel.filteredBookings.value.size)
+                viewModel.setStatusGroupFilter(BookingStatusGroup.New)
+                advanceUntilIdle()
+                assertEquals(listOf("new-1"), viewModel.filteredBookings.value.map { it.id })
 
-            viewModel.setStatusGroupFilter(BookingStatusGroup.New)
-            assertEquals(listOf("new-1"), viewModel.filteredBookings.value.map { it.id })
+                viewModel.setStatusGroupFilter(BookingStatusGroup.Active)
+                advanceUntilIdle()
+                assertEquals(listOf("active-1"), viewModel.filteredBookings.value.map { it.id })
 
-            viewModel.setStatusGroupFilter(BookingStatusGroup.Active)
-            assertEquals(listOf("active-1"), viewModel.filteredBookings.value.map { it.id })
-
-            viewModel.setStatusGroupFilter(null)
-            assertEquals(4, viewModel.filteredBookings.value.size)
+                viewModel.setStatusGroupFilter(null)
+                advanceUntilIdle()
+                assertEquals(4, viewModel.filteredBookings.value.size)
+            } finally {
+                testScope.cancel()
+            }
         }
 }
