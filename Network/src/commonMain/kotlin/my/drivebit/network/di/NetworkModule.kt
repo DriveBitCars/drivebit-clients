@@ -125,6 +125,7 @@ val networkModule =
                 authService = authService,
                 onRefreshFailed = {
                     storage.logout()
+                    my.drivebit.network.AuthSessionEvents.notifySessionExpired()
                 },
             ).also {
                 println("🔧 [NetworkModule] Authorized HttpClient created successfully")
